@@ -12,7 +12,7 @@
 # Recovery
 - key: recovery_img
   source: quay.io/openshift-kni/cluster-group-upgrades-operator-recovery:4.12.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-recovery-4-12@sha256:ed9308879d15ce5dc45e568b76fc5e55e710917f45e748aab700e35d51868107
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-recovery-4-12@sha256:37f81d09424470e922da8eb0d052b1e42d333f14798502b013316a8a63f24075
 #
 # Kube RBAC Proxy
 - key: kube_rbac
