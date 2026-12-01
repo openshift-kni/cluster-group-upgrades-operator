@@ -7,7 +7,7 @@
 # Aztp
 - key: aztp_img
   source: quay.io/openshift-kni/cluster-group-upgrades-operator-aztp:4.16.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-aztp-4-16@sha256:2116a330142a3a6828f27de9990f5827a660c7cbfa6b866f03d5e55e5d0277bc
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-aztp-4-16@sha256:eee0d0bafe0e4950ed3191de2923e3c5248b4e8297f05eef1562edc76663f25a
 #
 # Precache
 - key: precache_img
