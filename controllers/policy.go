@@ -289,7 +289,10 @@ func (r *ClusterGroupUpgradeReconciler) doManagedPoliciesExist(
 func (r *ClusterGroupUpgradeReconciler) ensureBatchPlacement(ctx context.Context, clusterGroupUpgrade *ranv1alpha1.ClusterGroupUpgrade, managedPolicy *unstructured.Unstructured) (string, error) {
 
 	name := utils.GetResourceName(clusterGroupUpgrade, managedPolicy.GetName()+"-placement")
-	safeName := utils.GetSafeResourceName(name, managedPolicy.GetNamespace(), clusterGroupUpgrade, utils.MaxObjectNameLength)
+	// Cap the Placement name at the label-value limit: OCM copies it into the
+	// cluster.open-cluster-management.io/placement label on each child
+	// PlacementDecision, which Kubernetes rejects above 63 characters (ACM-51508).
+	safeName := utils.GetSafeResourceName(name, managedPolicy.GetNamespace(), clusterGroupUpgrade, utils.MaxPlacementNameLength)
 	placement := r.newBatchPlacement(clusterGroupUpgrade, managedPolicy.GetName(), managedPolicy.GetNamespace(), safeName, name)
 
 	foundPlacement := &clusterv1beta1.Placement{}
