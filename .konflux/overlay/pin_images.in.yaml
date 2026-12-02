@@ -2,20 +2,20 @@
 # Manager
 - key: manager
   source: quay.io/openshift-kni/cluster-group-upgrades-operator:4.20.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-4-20@sha256:50170b1ae3b00e757b286bba98876793d74d07d65a263ce0003ff0cf319efaa6
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-4-20@sha256:56b3722eb891f14d0aa693ff9f1eeee1e8d19e1787d851b5f54e8f18f69fcb4b
 #
 # Aztp
 - key: aztp_img
   source: quay.io/openshift-kni/cluster-group-upgrades-operator-aztp:4.20.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-aztp-4-20@sha256:867e794c518343c9bb51ff0ed807b7dbe6e5c8aa220afb0ab233938c207ed155
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-aztp-4-20@sha256:eaea5aafeacd810668298553a87606144c5c54e57572e5d83bcb52d3eaff3584
 #
 # Precache
 - key: precache_img
   source: quay.io/openshift-kni/cluster-group-upgrades-operator-precache:4.20.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-precache-4-20@sha256:a57770c43001ada44f730f9963b34a27fa4c0901a8853686bb7402f5f936ea82
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-precache-4-20@sha256:919e2cf0b281881ec3d1ae5e4ee4dc3112189717fbf73b5a18816f3855595ab0
 #
 # Recovery
 - key: recovery_img
   source: quay.io/openshift-kni/cluster-group-upgrades-operator-recovery:4.20.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-recovery-4-20@sha256:e88021d24f189a7f56ad9245c0d075de7ae525cc1d7627725e8218f92ee5b379
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-recovery-4-20@sha256:69e9e5cf358d7840833f86726f9973ed948e068909c374720217e776d47c6cd1
 #
