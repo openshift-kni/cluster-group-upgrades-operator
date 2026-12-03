@@ -38,9 +38,7 @@ func (r *ClusterGroupUpgradeReconciler) updatePlacements(ctx context.Context, cl
 		policyName := clusterGroupUpgrade.Status.ManagedPoliciesForUpgrade[index].Name
 		policyNamespace := clusterGroupUpgrade.Status.ManagedPoliciesForUpgrade[index].Namespace
 
-		placementName := utils.GetResourceName(
-			clusterGroupUpgrade, fmt.Sprintf("%s-placement", policyName),
-		)
+		placementName := utils.GetBatchPlacementName(clusterGroupUpgrade, policyName)
 
 		if placementSafeName, ok := clusterGroupUpgrade.Status.SafeResourceNames[utils.PrefixNameWithNamespace(policyNamespace, placementName)]; ok {
 			// The Placement should be in the same namespace as where the policy is created
@@ -288,7 +286,7 @@ func (r *ClusterGroupUpgradeReconciler) doManagedPoliciesExist(
 
 func (r *ClusterGroupUpgradeReconciler) ensureBatchPlacement(ctx context.Context, clusterGroupUpgrade *ranv1alpha1.ClusterGroupUpgrade, managedPolicy *unstructured.Unstructured) (string, error) {
 
-	name := utils.GetResourceName(clusterGroupUpgrade, managedPolicy.GetName()+"-placement")
+	name := utils.GetBatchPlacementName(clusterGroupUpgrade, managedPolicy.GetName())
 	// Cap the Placement name at the label-value limit: OCM copies it into the
 	// cluster.open-cluster-management.io/placement label on each child
 	// PlacementDecision, which Kubernetes rejects above 63 characters (ACM-51508).
@@ -479,7 +477,10 @@ func (r *ClusterGroupUpgradeReconciler) handlePolicyTimeoutForCluster(clusterGro
 func (r *ClusterGroupUpgradeReconciler) ensureBatchPlacementBinding(
 	ctx context.Context, clusterGroupUpgrade *ranv1alpha1.ClusterGroupUpgrade, placementName string, managedPolicy *unstructured.Unstructured) error {
 
-	name := utils.GetResourceName(clusterGroupUpgrade, managedPolicy.GetName()+"-placement")
+	// Use the same base name as ensureBatchPlacement so the binding shares the
+	// (already capped) status.safeResourceNames entry and its placementRef picks
+	// up the shortened Placement name.
+	name := utils.GetBatchPlacementName(clusterGroupUpgrade, managedPolicy.GetName())
 	safeName := utils.GetSafeResourceName(name, managedPolicy.GetNamespace(), clusterGroupUpgrade, utils.MaxObjectNameLength)
 	// Ensure batch placement bindings.
 	pb := r.newBatchPlacementBinding(clusterGroupUpgrade, managedPolicy.GetName(), managedPolicy.GetNamespace(), placementName, safeName, name)

@@ -648,6 +648,32 @@ func TestGetResourceName(t *testing.T) {
 	assert.Equal(t, "my-cgu-common-policy", GetResourceName(cgu, "Common-Policy"))
 }
 
+func TestGetBatchPlacementName(t *testing.T) {
+	longCGU := "ericsson5g-536-cluster-group-upgrade" // 36 chars, > MaxCGUNameLengthForPlacement
+
+	// Without the annotation the full CGU name is kept (matches GetResourceName).
+	cgu := &ranv1alpha1.ClusterGroupUpgrade{ObjectMeta: v1.ObjectMeta{Name: longCGU}}
+	assert.Equal(t, GetResourceName(cgu, "policy1-placement"), GetBatchPlacementName(cgu, "policy1"))
+
+	// With the annotation the CGU-name portion is capped so the policy-specific
+	// segment survives: two distinct policies must not collide after the name is
+	// later truncated to MaxPlacementNameLength (ACM-51508).
+	cgu.SetAnnotations(map[string]string{NameSuffixAnnotation: "kuttl"})
+	nameA := GetBatchPlacementName(cgu, "common-536-subscriptions-policy")
+	nameB := GetBatchPlacementName(cgu, "common-536-performance-policy")
+	assert.Equal(t, longCGU[:MaxCGUNameLengthForPlacement], strings.Split(nameA, "-common-")[0])
+	assert.NotEqual(t,
+		NewSafeResourceName(nameA, "kuttl", MaxPlacementNameLength),
+		NewSafeResourceName(nameB, "kuttl", MaxPlacementNameLength),
+		"distinct policies must not share a capped Placement name")
+
+	// A short CGU name is left untouched even with the annotation set.
+	short := &ranv1alpha1.ClusterGroupUpgrade{
+		ObjectMeta: v1.ObjectMeta{Name: "cgu", Annotations: map[string]string{NameSuffixAnnotation: "kuttl"}},
+	}
+	assert.Equal(t, "cgu-policy1-placement", GetBatchPlacementName(short, "policy1"))
+}
+
 func newPolicy(name, namespace string, labels map[string]string) *policiesv1.Policy {
 	return &policiesv1.Policy{ObjectMeta: v1.ObjectMeta{Name: name, Namespace: namespace, Labels: labels}}
 }

@@ -41,17 +41,17 @@ status:
     policy1-common-cluster-version-policy: default
     policy0-common-config-policy: default
   placementBindings:
-  - cgu-upgrade-complete-policy0-common-config-policy-placement-kuttl
-  - cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
+  - cgu-upgrade-complete-policy0-common-config-policy-placeme-kuttl
+  - cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
   placements:
-  - cgu-upgrade-complete-policy0-common-config-policy-placement-kuttl
-  - cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
+  - cgu-upgrade-complete-policy0-common-config-policy-placeme-kuttl
+  - cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
   remediationPlan:
   - - spoke1
     - spoke4
   safeResourceNames:
-    default/cgu-upgrade-complete-policy1-common-cluster-version-policy-placement: cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
-    default/cgu-upgrade-complete-policy0-common-config-policy-placement: cgu-upgrade-complete-policy0-common-config-policy-placement-kuttl
+    default/cgu-upgrade-complete-policy1-common-cluster-version-policy-placement: cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
+    default/cgu-upgrade-complete-policy0-common-config-policy-placement: cgu-upgrade-complete-policy0-common-config-policy-placeme-kuttl
   status:
     currentBatch: 1
     currentBatchRemediationProgress:

@@ -748,6 +748,40 @@ func TestEnsureBatchPlacementNameLength(t *testing.T) {
 	}
 }
 
+// TestEnsureBatchPlacementNoCollision verifies that two distinct policies under a
+// long CGU name with a fixed name-suffix annotation get distinct Placement names.
+// Before capping the CGU-name portion, truncation to 63 chars dropped the
+// policy-specific segment, so both policies produced the same Placement and the
+// second overwrote the first (ACM-51508).
+func TestEnsureBatchPlacementNoCollision(t *testing.T) {
+	ctx := context.Background()
+
+	cgu := &ranv1alpha1.ClusterGroupUpgrade{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "ericsson5g-536-cluster-group-upgrade-with-a-very-long-name",
+			Namespace:   "default",
+			Annotations: map[string]string{utils.NameSuffixAnnotation: "kuttl"},
+		},
+	}
+
+	fakeClient := fake.NewClientBuilder().WithScheme(testscheme).Build()
+	r := &ClusterGroupUpgradeReconciler{Client: fakeClient, Log: logr.Discard(), Scheme: testscheme}
+
+	nameA, err := r.ensureBatchPlacement(ctx, cgu, newManagedPolicy("common-536-subscriptions-policy", "ztp-install"))
+	assert.NoError(t, err)
+	nameB, err := r.ensureBatchPlacement(ctx, cgu, newManagedPolicy("common-536-performance-addon-policy", "ztp-install"))
+	assert.NoError(t, err)
+
+	assert.NotEqual(t, nameA, nameB, "distinct policies must not share a Placement name")
+	assert.LessOrEqual(t, len(nameA), utils.MaxPlacementNameLength)
+	assert.LessOrEqual(t, len(nameB), utils.MaxPlacementNameLength)
+
+	// Both Placements must exist (the second must not have overwritten the first).
+	var list clusterv1beta1.PlacementList
+	assert.NoError(t, fakeClient.List(ctx, &list, client.InNamespace("ztp-install")))
+	assert.Len(t, list.Items, 2)
+}
+
 func TestCheckPlacementsSatisfied(t *testing.T) {
 	ctx := context.Background()
 

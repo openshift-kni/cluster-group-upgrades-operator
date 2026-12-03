@@ -62,6 +62,12 @@ const (
 func NewSafeResourceName(name, suffix string, maxLength int) (safename string) {
 	if suffix == "" {
 		suffix = rand.String(RandomNameSuffixLength)
+	} else if utf8.RuneCountInString(suffix) > RandomNameSuffixLength {
+		// A fixed suffix only ever comes from the NameSuffixAnnotation, which is
+		// meant for deterministic names in kuttl tests and must never exceed
+		// RandomNameSuffixLength. Truncate it defensively so an over-long value
+		// can't drive maxGeneratedNameLength negative and panic the slice below.
+		suffix = string([]rune(suffix)[:RandomNameSuffixLength])
 	}
 	suffixLength := utf8.RuneCountInString(suffix)
 	maxGeneratedNameLength := maxLength - suffixLength - finalDashLength

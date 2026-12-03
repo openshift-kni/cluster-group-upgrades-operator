@@ -122,6 +122,22 @@ func GetResourceName(clusterGroupUpgrade *ranv1alpha1.ClusterGroupUpgrade, initi
 	return strings.ToLower(clusterGroupUpgrade.Name + "-" + initialString)
 }
 
+// GetBatchPlacementName builds the "<cgu>-<policy>-placement" base name used as
+// the status.safeResourceNames key for a batch Placement and its binding. When a
+// fixed NameSuffixAnnotation is set the random uniqueness component is gone, so
+// the CGU-name portion is capped (MaxCGUNameLengthForPlacement) to keep the
+// policy-specific segment within MaxPlacementNameLength and stop distinct
+// policies from sharing a truncated Placement name (ACM-51508). Without the
+// annotation the full CGU name is kept and the random suffix guarantees
+// uniqueness, so the behaviour matches GetResourceName.
+func GetBatchPlacementName(clusterGroupUpgrade *ranv1alpha1.ClusterGroupUpgrade, policyName string) string {
+	cguName := clusterGroupUpgrade.Name
+	if clusterGroupUpgrade.GetAnnotations()[NameSuffixAnnotation] != "" && len(cguName) > MaxCGUNameLengthForPlacement {
+		cguName = cguName[:MaxCGUNameLengthForPlacement]
+	}
+	return strings.ToLower(cguName + "-" + policyName + "-placement")
+}
+
 // GetParentPolicyNameAndNamespace gets the parent policy name and namespace from a given child policy
 // returns: []string       a two-element slice which the first element is policy namespace and the second one is policy name
 func GetParentPolicyNameAndNamespace(childPolicyName string) ([]string, error) {

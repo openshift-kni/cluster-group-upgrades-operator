@@ -39,11 +39,14 @@ func TestNewSafeResourceNames(t *testing.T) {
 	assert.Equal(t, MaxPolicyNameLengthExcludingTheDot, len(safeName))
 	assert.Equal(t, name[:MaxPolicyNameLengthExcludingTheDot-6]+"-", safeName[:MaxPolicyNameLengthExcludingTheDot-5])
 
-	// A longer suffix shrinks the truncated base by the same amount.
+	// A fixed suffix longer than RandomNameSuffixLength is capped to that length
+	// (the NameSuffixAnnotation is only meant for short deterministic kuttl
+	// suffixes), so the truncated base shrinks by RandomNameSuffixLength+1 and the
+	// suffix itself is truncated.
 	name = "cgu-sriov-cloudransno-site9-spree-lb-du-cvslcm-4.14.0-rc.4"
 	safeName = NewSafeResourceName(name, "12345678", MaxPolicyNameLengthExcludingTheDot)
 	assert.Equal(t, MaxPolicyNameLengthExcludingTheDot, len(safeName))
-	assert.Equal(t, name[:MaxPolicyNameLengthExcludingTheDot-9]+"-", safeName[:MaxPolicyNameLengthExcludingTheDot-8])
+	assert.Equal(t, name[:MaxPolicyNameLengthExcludingTheDot-RandomNameSuffixLength-1]+"-12345", safeName)
 
 	// ACM-51508: a batch Placement base built from a long CGU name plus a long
 	// policy name (the ERICSSON5G-536 style combination) would exceed the 63
@@ -59,6 +62,13 @@ func TestNewSafeResourceNames(t *testing.T) {
 	// A random suffix still keeps the capped name at or below 63 characters.
 	safeName = NewSafeResourceName(name, "", MaxPlacementNameLength)
 	assert.LessOrEqual(t, len(safeName), MaxPlacementNameLength)
+
+	// ACM-51508: an over-long fixed suffix must not panic (it used to drive
+	// maxGeneratedNameLength negative and slice out of range). It is capped to
+	// RandomNameSuffixLength and the name stays within the limit.
+	safeName = NewSafeResourceName(name, strings.Repeat("x", 80), MaxPlacementNameLength)
+	assert.LessOrEqual(t, len(safeName), MaxPlacementNameLength)
+	assert.True(t, strings.HasSuffix(safeName, "-xxxxx"))
 
 	// Placement names stay unique across policies/CGUs: different bases yield
 	// different safe names.

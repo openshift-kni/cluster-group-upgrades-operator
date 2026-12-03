@@ -52,8 +52,14 @@ const (
 	// PlacementDecision is never created and the policy never propagates
 	// (workaround until ACM-51508 is fixed).
 	MaxPlacementNameLength = 63
-	NameSuffixAnnotation   = CsvNamePrefix + "/name-suffix"
-	RandomNameSuffixLength = 5
+	// MaxCGUNameLengthForPlacement caps the CGU-name portion of a batch Placement
+	// name when a fixed NameSuffixAnnotation is set. A fixed suffix removes the
+	// random component that otherwise keeps per-policy Placement names unique, so
+	// the CGU name is capped to leave room for the policy-specific segment and the
+	// "-placement" discriminator within MaxPlacementNameLength (ACM-51508).
+	MaxCGUNameLengthForPlacement = 28
+	NameSuffixAnnotation         = CsvNamePrefix + "/name-suffix"
+	RandomNameSuffixLength       = 5
 )
 
 // Pre-cache constants
