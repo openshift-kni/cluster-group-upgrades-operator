@@ -132,6 +132,6 @@ require (
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
 )
 
-replace github.com/imdario/mergo => github.com/imdario/mergo v1.0.1
+replace github.com/imdario/mergo => github.com/imdario/mergo v1.0.2
 
 replace k8s.io/code-generator => k8s.io/code-generator v0.29.5
