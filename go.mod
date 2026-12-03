@@ -135,4 +135,4 @@ require (
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
-replace github.com/imdario/mergo => github.com/imdario/mergo v1.0.1
+replace github.com/imdario/mergo => github.com/imdario/mergo v1.0.2
