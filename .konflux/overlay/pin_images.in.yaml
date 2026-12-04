@@ -17,5 +17,5 @@
 # Recovery
 - key: recovery_img
   source: quay.io/openshift-kni/cluster-group-upgrades-operator-recovery:4.20.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-recovery-4-20@sha256:905a18a790061bab7636c9f5ad186de1058f0b9f15fbb3af1bb429b730ba5a7d
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-recovery-4-20@sha256:041359564fa9a00fcef012d5a5f81af5036ef9f81fe1a0b2c5bc28343111a459
 #
