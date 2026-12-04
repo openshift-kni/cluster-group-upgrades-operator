@@ -32,9 +32,9 @@ status:
   managedPoliciesNs:
     policy1-common-cluster-version-policy: default
   placementBindings:
-  - cgu-soaking-policy1-common-cluster-version-policy-placement-kuttl
+  - cgu-soaking-policy1-common-cluster-version-policy-placeme-kuttl
   placements:
-  - cgu-soaking-policy1-common-cluster-version-policy-placement-kuttl
+  - cgu-soaking-policy1-common-cluster-version-policy-placeme-kuttl
   remediationPlan:
   - - spoke1
   status: {}

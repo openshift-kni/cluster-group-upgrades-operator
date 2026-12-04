@@ -40,23 +40,23 @@ status:
     policy1-common-cluster-version-policy: default
     policy2-common-pao-sub-policy: default
   placementBindings:
-  - cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
+  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
   placements:
-  - cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
+  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
   remediationPlan:
   - - spoke1
   - - spoke4
   safeResourceNames:
-    default/cgu-upgrade-complete-policy1-common-cluster-version-policy-placement: cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
-    default/cgu-upgrade-complete-policy2-common-pao-sub-policy-placement: cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+    default/cgu-upgrade-complete-policy1-common-cluster-version-policy-placement: cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
+    default/cgu-upgrade-complete-policy2-common-pao-sub-policy-placement: cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
   status: {}
 ---
 apiVersion: policy.open-cluster-management.io/v1
 kind: PlacementBinding
 metadata:
-  name: cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
+  name: cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
   namespace: default
 subFilter: restricted
 bindingOverrides:
@@ -64,7 +64,7 @@ bindingOverrides:
 placementRef:
   apiGroup: cluster.open-cluster-management.io
   kind: Placement
-  name: cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
+  name: cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
 subjects:
 - apiGroup: policy.open-cluster-management.io
   kind: Policy
@@ -73,7 +73,7 @@ subjects:
 apiVersion: policy.open-cluster-management.io/v1
 kind: PlacementBinding
 metadata:
-  name: cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+  name: cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
   namespace: default
 subFilter: restricted
 bindingOverrides:
@@ -81,7 +81,7 @@ bindingOverrides:
 placementRef:
   apiGroup: cluster.open-cluster-management.io
   kind: Placement
-  name: cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+  name: cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
 subjects:
 - apiGroup: policy.open-cluster-management.io
   kind: Policy
