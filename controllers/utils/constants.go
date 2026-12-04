@@ -45,8 +45,21 @@ const (
 	// this is calculated with utf8.RuneCountInString(policy.Name)+utf8.RuneCountInString+utf8.RuneCountInString(policy.Namespace)
 	MaxPolicyNameLengthExcludingTheDot = 62
 	MaxObjectNameLength                = 253
-	NameSuffixAnnotation               = CsvNamePrefix + "/name-suffix"
-	RandomNameSuffixLength             = 5
+	// MaxPlacementNameLength caps batch Placement names at the Kubernetes
+	// label-value limit (63). OCM copies the Placement name verbatim into the
+	// cluster.open-cluster-management.io/placement label on each child
+	// PlacementDecision, so a name longer than 63 characters means the
+	// PlacementDecision is never created and the policy never propagates
+	// (workaround until ACM-51508 is fixed).
+	MaxPlacementNameLength = 63
+	// MaxCGUNameLengthForPlacement caps the CGU-name portion of a batch Placement
+	// name when a fixed NameSuffixAnnotation is set. A fixed suffix removes the
+	// random component that otherwise keeps per-policy Placement names unique, so
+	// the CGU name is capped to leave room for the policy-specific segment and the
+	// "-placement" discriminator within MaxPlacementNameLength (ACM-51508).
+	MaxCGUNameLengthForPlacement = 28
+	NameSuffixAnnotation         = CsvNamePrefix + "/name-suffix"
+	RandomNameSuffixLength       = 5
 )
 
 // Pre-cache constants

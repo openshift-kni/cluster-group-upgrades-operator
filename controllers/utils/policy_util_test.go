@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	ranv1alpha1 "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/api/clustergroupupgrades/v1alpha1"
 	"github.com/stretchr/testify/assert"
 	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -470,4 +471,30 @@ func TestGetSetPlacementClusterNamesRoundTrip(t *testing.T) {
 	names, err = GetPlacementClusterNames(placement)
 	assert.NoError(t, err)
 	assert.Nil(t, names)
+}
+
+func TestGetBatchPlacementName(t *testing.T) {
+	longCGU := "ericsson5g-536-cluster-group-upgrade" // 36 chars, > MaxCGUNameLengthForPlacement
+
+	// Without the annotation the full CGU name is kept (matches GetResourceName).
+	cgu := &ranv1alpha1.ClusterGroupUpgrade{ObjectMeta: v1.ObjectMeta{Name: longCGU}}
+	assert.Equal(t, GetResourceName(cgu, "policy1-placement"), GetBatchPlacementName(cgu, "policy1"))
+
+	// With the annotation the CGU-name portion is capped so the policy-specific
+	// segment survives: two distinct policies must not collide after the name is
+	// later truncated to MaxPlacementNameLength (ACM-51508).
+	cgu.SetAnnotations(map[string]string{NameSuffixAnnotation: "kuttl"})
+	nameA := GetBatchPlacementName(cgu, "common-536-subscriptions-policy")
+	nameB := GetBatchPlacementName(cgu, "common-536-performance-policy")
+	assert.Equal(t, longCGU[:MaxCGUNameLengthForPlacement], strings.Split(nameA, "-common-")[0])
+	assert.NotEqual(t,
+		NewSafeResourceName(nameA, "kuttl", MaxPlacementNameLength),
+		NewSafeResourceName(nameB, "kuttl", MaxPlacementNameLength),
+		"distinct policies must not share a capped Placement name")
+
+	// A short CGU name is left untouched even with the annotation set.
+	short := &ranv1alpha1.ClusterGroupUpgrade{
+		ObjectMeta: v1.ObjectMeta{Name: "cgu", Annotations: map[string]string{NameSuffixAnnotation: "kuttl"}},
+	}
+	assert.Equal(t, "cgu-policy1-placement", GetBatchPlacementName(short, "policy1"))
 }

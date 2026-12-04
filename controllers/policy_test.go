@@ -659,6 +659,145 @@ func newTestCGUPlacement(name, namespace string, labels map[string]string, condi
 	}
 }
 
+// newManagedPolicy returns a minimal unstructured policy with the given name
+// and namespace, enough for ensureBatchPlacement to build the Placement.
+func newManagedPolicy(name, namespace string) *unstructured.Unstructured {
+	return &unstructured.Unstructured{
+		Object: map[string]interface{}{
+			"metadata": map[string]interface{}{
+				"name":      name,
+				"namespace": namespace,
+			},
+		},
+	}
+}
+
+// TestEnsureBatchPlacementNameLength verifies that the batch Placement name
+// never exceeds the 63 character Kubernetes label-value limit, even for the
+// long CGU + long policy name combinations that previously stalled the CGU
+// because OCM could not create the PlacementDecision (ACM-51508).
+func TestEnsureBatchPlacementNameLength(t *testing.T) {
+	ctx := context.Background()
+
+	tests := []struct {
+		name          string
+		cguName       string
+		policyName    string
+		policyNS      string
+		annotated     bool // set the test-only NameSuffixAnnotation for deterministic names
+		wantTruncated bool // the uncapped base would have exceeded 63 chars
+	}{
+		{
+			name:          "long cgu and policy names are capped at 63",
+			cguName:       "ericsson5g-536-cluster-group-upgrade",
+			policyName:    "common-536-subscriptions-policy",
+			policyNS:      "ztp-install",
+			annotated:     true,
+			wantTruncated: true,
+		},
+		{
+			name:          "long names with a long namespace still cap at 63 (namespace independent)",
+			cguName:       "ericsson5g-536-cluster-group-upgrade",
+			policyName:    "common-536-subscriptions-policy",
+			policyNS:      "a-very-long-policy-namespace-name-that-used-to-shrink-the-budget",
+			annotated:     true,
+			wantTruncated: true,
+		},
+		{
+			// Production CGUs never carry NameSuffixAnnotation, so this exercises
+			// the cap on the real path: full CGU name + random suffix, no
+			// test-specific CGU-name truncation. The name must still stay <= 63.
+			name:          "unannotated long cgu and policy names are capped at 63",
+			cguName:       "ericsson5g-536-cluster-group-upgrade",
+			policyName:    "common-536-subscriptions-policy",
+			policyNS:      "ztp-install",
+			annotated:     false,
+			wantTruncated: true,
+		},
+		{
+			name:       "short names are left well under the limit",
+			cguName:    "cgu",
+			policyName: "policy1",
+			policyNS:   "ztp-install",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cgu := &ranv1alpha1.ClusterGroupUpgrade{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:      tt.cguName,
+					Namespace: "default",
+				},
+			}
+			if tt.annotated {
+				cgu.Annotations = map[string]string{utils.NameSuffixAnnotation: "abcde"}
+			}
+			managedPolicy := newManagedPolicy(tt.policyName, tt.policyNS)
+
+			if tt.wantTruncated {
+				// Sanity check: the uncapped base name really would exceed the limit,
+				// so this case exercises the truncation the fix introduces.
+				base := utils.GetResourceName(cgu, managedPolicy.GetName()+"-placement")
+				assert.Greater(t, len(base), utils.MaxPlacementNameLength,
+					"test input should exceed the cap to prove the regression is covered")
+			}
+
+			fakeClient := fake.NewClientBuilder().WithScheme(testscheme).Build()
+			r := &ClusterGroupUpgradeReconciler{
+				Client: fakeClient,
+				Log:    logr.Discard(),
+				Scheme: testscheme,
+			}
+
+			safeName, err := r.ensureBatchPlacement(ctx, cgu, managedPolicy)
+			assert.NoError(t, err)
+			assert.LessOrEqual(t, len(safeName), utils.MaxPlacementNameLength,
+				"placement safe name %q exceeds the label-value limit", safeName)
+
+			placement := &clusterv1beta1.Placement{}
+			err = fakeClient.Get(ctx, client.ObjectKey{Name: safeName, Namespace: tt.policyNS}, placement)
+			assert.NoError(t, err)
+			assert.LessOrEqual(t, len(placement.Name), utils.MaxPlacementNameLength,
+				"created placement name %q exceeds the label-value limit", placement.Name)
+		})
+	}
+}
+
+// TestEnsureBatchPlacementNoCollision verifies that two distinct policies under a
+// long CGU name with a fixed name-suffix annotation get distinct Placement names.
+// Before capping the CGU-name portion, truncation to 63 chars dropped the
+// policy-specific segment, so both policies produced the same Placement and the
+// second overwrote the first (ACM-51508).
+func TestEnsureBatchPlacementNoCollision(t *testing.T) {
+	ctx := context.Background()
+
+	cgu := &ranv1alpha1.ClusterGroupUpgrade{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        "ericsson5g-536-cluster-group-upgrade-with-a-very-long-name",
+			Namespace:   "default",
+			Annotations: map[string]string{utils.NameSuffixAnnotation: "kuttl"},
+		},
+	}
+
+	fakeClient := fake.NewClientBuilder().WithScheme(testscheme).Build()
+	r := &ClusterGroupUpgradeReconciler{Client: fakeClient, Log: logr.Discard(), Scheme: testscheme}
+
+	nameA, err := r.ensureBatchPlacement(ctx, cgu, newManagedPolicy("common-536-subscriptions-policy", "ztp-install"))
+	assert.NoError(t, err)
+	nameB, err := r.ensureBatchPlacement(ctx, cgu, newManagedPolicy("common-536-performance-addon-policy", "ztp-install"))
+	assert.NoError(t, err)
+
+	assert.NotEqual(t, nameA, nameB, "distinct policies must not share a Placement name")
+	assert.LessOrEqual(t, len(nameA), utils.MaxPlacementNameLength)
+	assert.LessOrEqual(t, len(nameB), utils.MaxPlacementNameLength)
+
+	// Both Placements must exist (the second must not have overwritten the first).
+	var list clusterv1beta1.PlacementList
+	assert.NoError(t, fakeClient.List(ctx, &list, client.InNamespace("ztp-install")))
+	assert.Len(t, list.Items, 2)
+}
+
 func TestCheckPlacementsSatisfied(t *testing.T) {
 	ctx := context.Background()
 

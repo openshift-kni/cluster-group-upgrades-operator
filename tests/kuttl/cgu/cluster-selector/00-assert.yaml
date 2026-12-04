@@ -57,15 +57,15 @@ status:
     policy3-common-ptp-sub-policy: default
     policy4-common-sriov-sub-policy: default
   placementBindings:
-  - cgu-cluster-selector-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-cluster-selector-policy2-common-pao-sub-policy-placement-kuttl
-  - cgu-cluster-selector-policy3-common-ptp-sub-policy-placement-kuttl
-  - cgu-cluster-selector-policy4-common-sriov-sub-policy-placement-kuttl
+  - cgu-cluster-selector-policy1-common-cluster-version-polic-kuttl
+  - cgu-cluster-selector-policy2-common-pao-sub-policy-placem-kuttl
+  - cgu-cluster-selector-policy3-common-ptp-sub-policy-placem-kuttl
+  - cgu-cluster-selector-policy4-common-sriov-sub-policy-plac-kuttl
   placements:
-  - cgu-cluster-selector-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-cluster-selector-policy2-common-pao-sub-policy-placement-kuttl
-  - cgu-cluster-selector-policy3-common-ptp-sub-policy-placement-kuttl
-  - cgu-cluster-selector-policy4-common-sriov-sub-policy-placement-kuttl
+  - cgu-cluster-selector-policy1-common-cluster-version-polic-kuttl
+  - cgu-cluster-selector-policy2-common-pao-sub-policy-placem-kuttl
+  - cgu-cluster-selector-policy3-common-ptp-sub-policy-placem-kuttl
+  - cgu-cluster-selector-policy4-common-sriov-sub-policy-plac-kuttl
   remediationPlan:
   - - spoke1
     - spoke2
@@ -73,8 +73,8 @@ status:
     - spoke6
   - - spoke4
   safeResourceNames:
-    default/cgu-cluster-selector-policy1-common-cluster-version-policy-placement: cgu-cluster-selector-policy1-common-cluster-version-policy-placement-kuttl
-    default/cgu-cluster-selector-policy2-common-pao-sub-policy-placement: cgu-cluster-selector-policy2-common-pao-sub-policy-placement-kuttl
-    default/cgu-cluster-selector-policy3-common-ptp-sub-policy-placement: cgu-cluster-selector-policy3-common-ptp-sub-policy-placement-kuttl
-    default/cgu-cluster-selector-policy4-common-sriov-sub-policy-placement: cgu-cluster-selector-policy4-common-sriov-sub-policy-placement-kuttl
+    default/cgu-cluster-selector-policy1-common-cluster-version-policy-placement: cgu-cluster-selector-policy1-common-cluster-version-polic-kuttl
+    default/cgu-cluster-selector-policy2-common-pao-sub-policy-placement: cgu-cluster-selector-policy2-common-pao-sub-policy-placem-kuttl
+    default/cgu-cluster-selector-policy3-common-ptp-sub-policy-placement: cgu-cluster-selector-policy3-common-ptp-sub-policy-placem-kuttl
+    default/cgu-cluster-selector-policy4-common-sriov-sub-policy-placement: cgu-cluster-selector-policy4-common-sriov-sub-policy-plac-kuttl
   status: {}
