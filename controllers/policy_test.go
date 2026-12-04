@@ -684,6 +684,7 @@ func TestEnsureBatchPlacementNameLength(t *testing.T) {
 		cguName       string
 		policyName    string
 		policyNS      string
+		annotated     bool // set the test-only NameSuffixAnnotation for deterministic names
 		wantTruncated bool // the uncapped base would have exceeded 63 chars
 	}{
 		{
@@ -691,6 +692,7 @@ func TestEnsureBatchPlacementNameLength(t *testing.T) {
 			cguName:       "ericsson5g-536-cluster-group-upgrade",
 			policyName:    "common-536-subscriptions-policy",
 			policyNS:      "ztp-install",
+			annotated:     true,
 			wantTruncated: true,
 		},
 		{
@@ -698,6 +700,18 @@ func TestEnsureBatchPlacementNameLength(t *testing.T) {
 			cguName:       "ericsson5g-536-cluster-group-upgrade",
 			policyName:    "common-536-subscriptions-policy",
 			policyNS:      "a-very-long-policy-namespace-name-that-used-to-shrink-the-budget",
+			annotated:     true,
+			wantTruncated: true,
+		},
+		{
+			// Production CGUs never carry NameSuffixAnnotation, so this exercises
+			// the cap on the real path: full CGU name + random suffix, no
+			// test-specific CGU-name truncation. The name must still stay <= 63.
+			name:          "unannotated long cgu and policy names are capped at 63",
+			cguName:       "ericsson5g-536-cluster-group-upgrade",
+			policyName:    "common-536-subscriptions-policy",
+			policyNS:      "ztp-install",
+			annotated:     false,
 			wantTruncated: true,
 		},
 		{
@@ -712,10 +726,12 @@ func TestEnsureBatchPlacementNameLength(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			cgu := &ranv1alpha1.ClusterGroupUpgrade{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:        tt.cguName,
-					Namespace:   "default",
-					Annotations: map[string]string{utils.NameSuffixAnnotation: "abcde"},
+					Name:      tt.cguName,
+					Namespace: "default",
 				},
+			}
+			if tt.annotated {
+				cgu.Annotations = map[string]string{utils.NameSuffixAnnotation: "abcde"}
 			}
 			managedPolicy := newManagedPolicy(tt.policyName, tt.policyNS)
 
