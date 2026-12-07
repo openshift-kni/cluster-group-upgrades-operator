@@ -6,7 +6,7 @@ require (
 	github.com/go-bindata/go-bindata v3.1.2+incompatible
 	github.com/go-logr/logr v1.4.4
 	github.com/onsi/gomega v1.44.0
-	github.com/openshift/api v0.0.0-20261203180408-2c106c00aa34
+	github.com/openshift/api v0.0.0-20261206212039-a6f83cd54109
 	github.com/openshift/build-machinery-go v0.0.0-20260902143904-520f675c892b
 	github.com/operator-framework/api v0.47.1
 	github.com/sirupsen/logrus v1.10.2
