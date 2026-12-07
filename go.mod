@@ -11,7 +11,7 @@ require (
 	github.com/operator-framework/api v0.42.0
 	github.com/sirupsen/logrus v1.9.4
 	github.com/spf13/cobra v1.10.2
-	github.com/stretchr/testify v1.11.1
+	github.com/stretchr/testify v1.12.1
 	k8s.io/api v0.35.11
 	k8s.io/apimachinery v0.35.11
 	k8s.io/client-go v0.35.11
