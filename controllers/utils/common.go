@@ -47,7 +47,7 @@ func GetSafeResourceName(name, namespace string, clusterGroupUpgrade *ranv1alpha
 	safeName, ok := clusterGroupUpgrade.Status.SafeResourceNames[PrefixNameWithNamespace(namespace, name)]
 
 	if !ok {
-		safeName = NewSafeResourceName(name, namespace, clusterGroupUpgrade.GetAnnotations()[NameSuffixAnnotation], maxLength)
+		safeName = NewSafeResourceName(name, clusterGroupUpgrade.GetAnnotations()[NameSuffixAnnotation], maxLength)
 		clusterGroupUpgrade.Status.SafeResourceNames[PrefixNameWithNamespace(namespace, name)] = safeName
 	}
 	return safeName
@@ -58,12 +58,18 @@ const (
 )
 
 // NewSafeResourceName creates a safe name to use with random suffix and possible truncation based on limits passed in
-func NewSafeResourceName(name, namespace, suffix string, maxLength int) (safename string) {
+func NewSafeResourceName(name, suffix string, maxLength int) (safename string) {
 	if suffix == "" {
 		suffix = rand.String(RandomNameSuffixLength)
+	} else if utf8.RuneCountInString(suffix) > RandomNameSuffixLength {
+		// A fixed suffix only ever comes from the NameSuffixAnnotation, which is
+		// meant for deterministic names in kuttl tests and must never exceed
+		// RandomNameSuffixLength. Truncate it defensively so an over-long value
+		// can't drive maxGeneratedNameLength negative and panic the slice below.
+		suffix = string([]rune(suffix)[:RandomNameSuffixLength])
 	}
 	suffixLength := utf8.RuneCountInString(suffix)
-	maxGeneratedNameLength := maxLength - suffixLength - utf8.RuneCountInString(namespace) - finalDashLength
+	maxGeneratedNameLength := maxLength - suffixLength - finalDashLength
 	var base string
 	if len(name) > maxGeneratedNameLength {
 		base = name[:maxGeneratedNameLength]

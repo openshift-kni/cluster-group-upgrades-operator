@@ -42,19 +42,19 @@ status:
     policy1-common-cluster-version-policy: default
     policy2-common-pao-sub-policy: default
   placementBindings:
-  - cgu-canary-timeout-fail-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-canary-timeout-fail-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-canary-timeout-fail-policy1-common-cluster-version-po-kuttl
+  - cgu-canary-timeout-fail-policy2-common-pao-sub-policy-pla-kuttl
   placements:
-  - cgu-canary-timeout-fail-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-canary-timeout-fail-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-canary-timeout-fail-policy1-common-cluster-version-po-kuttl
+  - cgu-canary-timeout-fail-policy2-common-pao-sub-policy-pla-kuttl
   remediationPlan:
   - - spoke1
   - - spoke2
   - - spoke4
     - spoke6
   safeResourceNames:
-    default/cgu-canary-timeout-fail-policy1-common-cluster-version-policy-placement: cgu-canary-timeout-fail-policy1-common-cluster-version-policy-placement-kuttl
-    default/cgu-canary-timeout-fail-policy2-common-pao-sub-policy-placement: cgu-canary-timeout-fail-policy2-common-pao-sub-policy-placement-kuttl
+    default/cgu-canary-timeout-fail-policy1-common-cluster-version-policy-placement: cgu-canary-timeout-fail-policy1-common-cluster-version-po-kuttl
+    default/cgu-canary-timeout-fail-policy2-common-pao-sub-policy-placement: cgu-canary-timeout-fail-policy2-common-pao-sub-policy-pla-kuttl
   status:
     currentBatch: 1
     currentBatchRemediationProgress:
