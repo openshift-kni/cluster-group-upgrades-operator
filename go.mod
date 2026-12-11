@@ -2,7 +2,7 @@ module github.com/openshift-kni/cluster-group-upgrades-operator
 
 go 1.22.0
 
-toolchain go1.26.11
+toolchain go1.27.5
 
 require (
 	github.com/go-bindata/go-bindata v3.1.2+incompatible
