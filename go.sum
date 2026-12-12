@@ -144,8 +144,8 @@ github.com/opencontainers/image-spec v1.1.1 h1:y0fUlFfIZhPF1W537XOLg0/fcx6zcHCJw
 github.com/opencontainers/image-spec v1.1.1/go.mod h1:qpqAh3Dmcf36wStyyWU+kCeDgrGnAve2nCC8+7h8Q0M=
 github.com/openshift-kni/lifecycle-agent v0.0.0-20261201212331-81b83f71a6b6 h1:rMe8PeBW8NC2pP3hnMKjw5Xibjd5szHfZNDDyMDx1is=
 github.com/openshift-kni/lifecycle-agent v0.0.0-20261201212331-81b83f71a6b6/go.mod h1:xkaeV0gYnHqzEZLKhqnzkIlv5SS9Jk2ZosB/Vt4XQbA=
-github.com/openshift/api v0.0.0-20261209011803-933acd433154 h1:aSor96jjWo83/Mmsx6XI0N9j/qgxktPcLt5AAq412dU=
-github.com/openshift/api v0.0.0-20261209011803-933acd433154/go.mod h1:2oI3aXQFDjjl7l4xA9ZPSkB+l+lyfWLg7P2sWg9yEvM=
+github.com/openshift/api v0.0.0-20261211164103-af5d93487e0a h1:1iS6am7wCTWoaju2zKf7+b8XoOiE9z+7F5vSDyk5Gv0=
+github.com/openshift/api v0.0.0-20261211164103-af5d93487e0a/go.mod h1:2oI3aXQFDjjl7l4xA9ZPSkB+l+lyfWLg7P2sWg9yEvM=
 github.com/openshift/build-machinery-go v0.0.0-20260902143904-520f675c892b h1:ErTc+6D1n/rpRaUYP++h0YlOzM+q7UaAdqDZrzhA0ho=
 github.com/openshift/build-machinery-go v0.0.0-20260902143904-520f675c892b/go.mod h1:8jcm8UPtg2mCAsxfqKil1xrmRMI3a+XU2TZ9fF8A7TE=
 github.com/openshift/controller-runtime-common v0.0.0-20261008111711-8ec0dc844066 h1:dZ8exz2DPQdoQmjfb5p66b3hWwBrlbnMe0HifkouYgI=
