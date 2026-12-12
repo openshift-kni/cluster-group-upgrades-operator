@@ -27,7 +27,7 @@ require (
 	github.com/onsi/ginkgo/v2 v2.35.0
 	github.com/openshift-kni/lifecycle-agent v0.0.0-20261201212331-81b83f71a6b6
 	github.com/openshift/controller-runtime-common v0.0.0-20261008111711-8ec0dc844066
-	github.com/stolostron/cluster-lifecycle-api v0.0.0-20261130214457-be86a8b21705
+	github.com/stolostron/cluster-lifecycle-api v0.0.0-20261208160927-c82878bdd132
 	gopkg.in/yaml.v3 v3.0.1
 	k8s.io/code-generator v0.37.3
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2
