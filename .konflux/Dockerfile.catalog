@@ -1,5 +1,5 @@
 # The opm image is expected to contain /bin/opm (with a serve subcommand) and /bin/grpc_health_probe
-ARG OPM_IMAGE=registry.redhat.io/openshift4/ose-operator-registry-rhel9:v4.16
+ARG OPM_IMAGE=registry.redhat.io/openshift4/ose-operator-registry-rhel9:v5.0.0
 ARG BUILDER_IMAGE=registry.redhat.io/openshift/golang-builder:golang-builder-v1.22-rhel9@sha256:39bf9bc81f57eadea042b957bab7dd428212df106aaace4a1b5ae83db89e80c2
 
 # fix the catalog (talm exclusive, naming issue)
