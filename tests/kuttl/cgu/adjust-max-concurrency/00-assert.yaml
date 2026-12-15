@@ -39,14 +39,14 @@ status:
     policy1-common-cluster-version-policy: default
     policy2-common-pao-sub-policy: default
   placementBindings:
-  - cgu-adjust-max-conc-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-adjust-max-conc-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-adjust-max-conc-policy1-common-cluster-version-policy-kuttl
+  - cgu-adjust-max-conc-policy2-common-pao-sub-policy-placeme-kuttl
   placements:
-  - cgu-adjust-max-conc-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-adjust-max-conc-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-adjust-max-conc-policy1-common-cluster-version-policy-kuttl
+  - cgu-adjust-max-conc-policy2-common-pao-sub-policy-placeme-kuttl
   remediationPlan:
   - - spoke1
   safeResourceNames:
-    default/cgu-adjust-max-conc-policy1-common-cluster-version-policy-placement: cgu-adjust-max-conc-policy1-common-cluster-version-policy-placement-kuttl
-    default/cgu-adjust-max-conc-policy2-common-pao-sub-policy-placement: cgu-adjust-max-conc-policy2-common-pao-sub-policy-placement-kuttl
+    default/cgu-adjust-max-conc-policy1-common-cluster-version-policy-placement: cgu-adjust-max-conc-policy1-common-cluster-version-policy-kuttl
+    default/cgu-adjust-max-conc-policy2-common-pao-sub-policy-placement: cgu-adjust-max-conc-policy2-common-pao-sub-policy-placeme-kuttl
   status: {}

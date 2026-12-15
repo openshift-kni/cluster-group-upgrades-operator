@@ -40,17 +40,17 @@ status:
     policy1-common-cluster-version-policy: default
     policy2-common-pao-sub-policy: default
   placementBindings:
-  - cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
+  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
   placements:
-  - cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
-  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+  - cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
+  - cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
   remediationPlan:
   - - spoke1
   - - spoke4
   safeResourceNames:
-    default/cgu-upgrade-complete-policy1-common-cluster-version-policy-placement: cgu-upgrade-complete-policy1-common-cluster-version-policy-placement-kuttl
-    default/cgu-upgrade-complete-policy2-common-pao-sub-policy-placement: cgu-upgrade-complete-policy2-common-pao-sub-policy-placement-kuttl
+    default/cgu-upgrade-complete-policy1-common-cluster-version-policy-placement: cgu-upgrade-complete-policy1-common-cluster-version-polic-kuttl
+    default/cgu-upgrade-complete-policy2-common-pao-sub-policy-placement: cgu-upgrade-complete-policy2-common-pao-sub-policy-placem-kuttl
   status: {}
 ---
 apiVersion: v1
