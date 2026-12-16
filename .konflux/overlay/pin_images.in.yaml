@@ -22,5 +22,5 @@
 # Kube RBAC Proxy
 - key: kube_rbac
   source: quay.io/openshift/origin-kube-rbac-proxy:4.16
-  target: registry.redhat.io/openshift4/ose-kube-rbac-proxy-rhel9:v4.16@sha256:36e106ec6823b9a38dd2fe1adb0fba0e501cdc6ddf77e8866a484bfc70f1406c
+  target: registry.redhat.io/openshift4/ose-kube-rbac-proxy-rhel9:v4.22@sha256:447cd20a15c0fa5a569b040677b51bab2add96fe632d96beced9cce1fca6f4fc
 #
