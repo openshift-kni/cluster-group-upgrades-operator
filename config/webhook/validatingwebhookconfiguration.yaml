@@ -1,0 +1,30 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: authorization
+  annotations:
+    service.beta.openshift.io/inject-cabundle: "true"
+webhooks:
+- name: authorization.talm.openshift.io
+  admissionReviewVersions: [v1]
+  sideEffects: None
+  failurePolicy: Fail
+  matchPolicy: Equivalent
+  timeoutSeconds: 10
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-talm-authorization
+      port: 443
+  rules:
+  - apiGroups: [ran.openshift.io]
+    apiVersions: ['*']
+    operations: [CREATE, UPDATE, DELETE]
+    resources: [clustergroupupgrades, clustergroupupgrades/status]
+    scope: Namespaced
+  - apiGroups: [lcm.openshift.io]
+    apiVersions: ['*']
+    operations: [CREATE, UPDATE, DELETE]
+    resources: [imagebasedgroupupgrades, imagebasedgroupupgrades/status]
+    scope: Namespaced

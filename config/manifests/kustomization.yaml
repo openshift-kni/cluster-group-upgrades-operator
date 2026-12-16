@@ -25,3 +25,19 @@ resources:
 #    # Update the indices in this path if adding or removing volumes in the manager's Deployment.
 #    - op: remove
 #      path: /spec/template/spec/volumes/0
+
+# The commented patch above is the original scaffold example.
+# The active patches below use OLM-managed certificates for TALM admission.
+patchesStrategicMerge:
+- olm_webhook_patch.yaml
+# The SDK uses this Service to resolve the webhook's Deployment/port.
+# OLM supplies the actual certificate, so remove the service-ca request.
+patchesJson6902:
+- target:
+    version: v1
+    kind: Service
+    name: cluster-group-upgrades-webhook-service
+    namespace: openshift-cluster-group-upgrades
+  patch: |-
+    - op: remove
+      path: /metadata/annotations/service.beta.openshift.io~1serving-cert-secret-name

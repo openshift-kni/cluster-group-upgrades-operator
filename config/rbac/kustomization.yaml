@@ -12,3 +12,4 @@ resources:
 
 - metrics_service.yaml
 - metrics_service_cluster_role.yaml
+- operation_editor_role.yaml

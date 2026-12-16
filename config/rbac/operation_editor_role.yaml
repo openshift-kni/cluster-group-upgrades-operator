@@ -1,0 +1,19 @@
+# Explicitly bind this role only to trusted TALM administrators/automation.
+# Do not add aggregate-to-admin/edit/view labels.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: operation-editor
+rules:
+- apiGroups: [ran.openshift.io]
+  resources: [clustergroupupgrades]
+  verbs: [get, list, watch, create, update, patch, delete]
+- apiGroups: [lcm.openshift.io]
+  resources: [imagebasedgroupupgrades]
+  verbs: [get, list, watch, create, update, patch, delete]
+- apiGroups: [ran.openshift.io]
+  resources: [clustergroupupgrades/status]
+  verbs: [get]
+- apiGroups: [lcm.openshift.io]
+  resources: [imagebasedgroupupgrades/status]
+  verbs: [get]

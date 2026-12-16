@@ -38,8 +38,11 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/server"
+	"sigs.k8s.io/controller-runtime/pkg/webhook"
+	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
 	"github.com/openshift-kni/cluster-group-upgrades-operator/controllers"
+	talmadmission "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/admission"
 	ranv1alpha1 "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/api/clustergroupupgrades/v1alpha1"
 	ibguv1alpha1 "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/api/imagebasedgroupupgrades/v1alpha1"
 	ocpv1 "github.com/openshift/api/config/v1"
@@ -86,6 +89,7 @@ func main() {
 	var probeAddr string
 	var skipTLSProfile bool
 	var metricsCertDir string
+	var webhookCertDir string
 
 	flag.StringVar(&metricsAddr, "metrics-bind-address", ":8080", "The address the metric endpoint binds to.")
 	flag.StringVar(&probeAddr, "health-probe-bind-address", ":8081", "The address the probe endpoint binds to.")
@@ -97,6 +101,8 @@ func main() {
 			"Use this flag when running on vanilla Kubernetes.")
 	flag.StringVar(&metricsCertDir, "metrics-tls-cert-dir", "",
 		"The directory containing the tls.crt and tls.key.")
+	flag.StringVar(&webhookCertDir, "webhook-tls-cert-dir", "/tmp/k8s-webhook-server/serving-certs",
+		"Directory containing the admission webhook tls.crt and tls.key.")
 	opts := zap.Options{
 		Development: true,
 	}
@@ -104,6 +110,13 @@ func main() {
 	flag.Parse()
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+
+	controllerNamespace := os.Getenv("POD_NAMESPACE")
+	controllerSA := os.Getenv("POD_SERVICE_ACCOUNT")
+	if controllerNamespace == "" || controllerSA == "" {
+		setupLog.Error(nil, "POD_NAMESPACE and POD_SERVICE_ACCOUNT must identify the TALM controller service account")
+		os.Exit(1)
+	}
 
 	cfg := ctrl.GetConfigOrDie()
 
@@ -148,6 +161,10 @@ func main() {
 	selector := labels.NewSelector().Add(*ibguLabelReq)
 
 	mgr, err := ctrl.NewManager(cfg, ctrl.Options{
+		WebhookServer: webhook.NewServer(webhook.Options{
+			Port: 9443, CertDir: webhookCertDir,
+			TLSOpts: []func(*tls.Config){tlsConfig},
+		}),
 		Scheme:                 scheme,
 		HealthProbeBindAddress: probeAddr,
 		LeaderElection:         enableLeaderElection,
@@ -169,6 +186,15 @@ func main() {
 	})
 	if err != nil {
 		setupLog.Error(err, "unable to start manager")
+		os.Exit(1)
+	}
+
+	mgr.GetWebhookServer().Register(talmadmission.Path, &admission.Webhook{Handler: &talmadmission.Authorization{
+		Reader:         mgr.GetAPIReader(),
+		ControllerUser: "system:serviceaccount:" + controllerNamespace + ":" + controllerSA,
+	}})
+	if err := mgr.AddReadyzCheck("admission-webhook", mgr.GetWebhookServer().StartedChecker()); err != nil {
+		setupLog.Error(err, "unable to set up webhook readiness check")
 		os.Exit(1)
 	}
 

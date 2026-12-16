@@ -514,6 +514,21 @@ spec:
           - patch
           - update
         - apiGroups:
+          - rbac.authorization.k8s.io
+          resources:
+          - clusterrolebindings
+          - rolebindings
+          verbs:
+          - list
+        - apiGroups:
+          - rbac.authorization.k8s.io
+          resourceNames:
+          - cluster-group-upgrades-operation-editor
+          resources:
+          - clusterroles
+          verbs:
+          - get
+        - apiGroups:
           - view.open-cluster-management.io
           resources:
           - managedclusterviews
@@ -583,6 +598,14 @@ spec:
                   value: quay.io/openshift-kni/cluster-group-upgrades-operator-precache:5.1.0
                 - name: INSECURE_GRAPH_CALL
                   value: "false"
+                - name: POD_NAMESPACE
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: metadata.namespace
+                - name: POD_SERVICE_ACCOUNT
+                  valueFrom:
+                    fieldRef:
+                      fieldPath: spec.serviceAccountName
                 - name: GOCOVERDIR
                   value: /coverage
                 image: quay.io/openshift-kni/cluster-group-upgrades-operator:5.1.0
@@ -594,6 +617,9 @@ spec:
                   periodSeconds: 20
                 name: manager
                 ports:
+                - containerPort: 9443
+                  name: webhook-server
+                  protocol: TCP
                 - containerPort: 6443
                   name: https
                   protocol: TCP
@@ -679,3 +705,41 @@ spec:
     name: Red Hat
   replaces: cluster-group-upgrades-operator.v4.14.0
   version: 5.1.0
+  webhookdefinitions:
+  - admissionReviewVersions:
+    - v1
+    containerPort: 443
+    deploymentName: cluster-group-upgrades-controller-manager-v2
+    failurePolicy: Fail
+    generateName: authorization.talm.openshift.io
+    matchPolicy: Equivalent
+    rules:
+    - apiGroups:
+      - ran.openshift.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clustergroupupgrades
+      - clustergroupupgrades/status
+      scope: Namespaced
+    - apiGroups:
+      - lcm.openshift.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - imagebasedgroupupgrades
+      - imagebasedgroupupgrades/status
+      scope: Namespaced
+    sideEffects: None
+    targetPort: webhook-server
+    timeoutSeconds: 10
+    type: ValidatingAdmissionWebhook
+    webhookPath: /validate-talm-authorization

@@ -214,6 +214,21 @@ rules:
   - patch
   - update
 - apiGroups:
+  - rbac.authorization.k8s.io
+  resources:
+  - clusterrolebindings
+  - rolebindings
+  verbs:
+  - list
+- apiGroups:
+  - rbac.authorization.k8s.io
+  resourceNames:
+  - cluster-group-upgrades-operation-editor
+  resources:
+  - clusterroles
+  verbs:
+  - get
+- apiGroups:
   - view.open-cluster-management.io
   resources:
   - managedclusterviews

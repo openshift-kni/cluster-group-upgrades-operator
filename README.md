@@ -185,3 +185,9 @@ Found [here](/tests)
 
 1. Export **KUBECONFIG** environment variable to point to your cluster running RHACM
 2. Run **make install run**
+
+## Admission authorization
+
+CGU and IBGU writes require an explicit binding to the TALM operation editor
+role. See [authorization, rollout and verification](docs/security/explicit-role-admission.md)
+before deploying or upgrading this operator.

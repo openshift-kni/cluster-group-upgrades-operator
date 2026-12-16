@@ -42,11 +42,22 @@ spec:
         image: controller:latest
         name: manager
         env:
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        - name: POD_SERVICE_ACCOUNT
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.serviceAccountName
         - name: GOCOVERDIR
           value: /coverage
         securityContext:
           allowPrivilegeEscalation: false
         ports:
+        - containerPort: 9443
+          protocol: TCP
+          name: webhook-server
         - containerPort: 6443
           protocol: TCP
           name: https
