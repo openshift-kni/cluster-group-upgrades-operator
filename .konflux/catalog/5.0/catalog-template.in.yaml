@@ -32,6 +32,10 @@ entries:
       - name: topology-aware-lifecycle-manager.v5.0.1
         replaces: topology-aware-lifecycle-manager.v5.0.0
         skipRange: '>=4.22.0 <5.0.1'
+      # v5.0.2
+      - name: topology-aware-lifecycle-manager.v5.0.2
+        replaces: topology-aware-lifecycle-manager.v5.0.1
+        skipRange: '>=4.22.0 <5.0.2'
     name: stable
     package: topology-aware-lifecycle-manager
     schema: olm.channel
@@ -64,6 +68,10 @@ entries:
       - name: topology-aware-lifecycle-manager.v5.0.1
         replaces: topology-aware-lifecycle-manager.v5.0.0
         skipRange: '>=4.22.0 <5.0.1'
+      # v5.0.2
+      - name: topology-aware-lifecycle-manager.v5.0.2
+        replaces: topology-aware-lifecycle-manager.v5.0.1
+        skipRange: '>=4.22.0 <5.0.2'
     name: "5.0"
     package: topology-aware-lifecycle-manager
     schema: olm.channel
@@ -81,6 +89,9 @@ entries:
     schema: olm.bundle
   # v5.0.0 bundle
   - image: registry.redhat.io/openshift5/topology-aware-lifecycle-manager-operator-bundle@sha256:c2b278ab6f229dd7dfe37cabd91cc3a29b1057b55086fd0405ff781843730776
+    schema: olm.bundle
+  # v5.0.1 bundle
+  - image: registry.redhat.io/openshift5/topology-aware-lifecycle-manager-operator-bundle@sha256:01152d112ad46e7ac01fcb50bade01d56145c5918ef13adb1b82372aba5014fc
     schema: olm.bundle
   # The url for this last entry is updated by telco5g-konflux/scripts/catalog/update-catalog-template.sh automatically
   - image: placeholder.will.be.updated.by.telco5g-konflux.scripts.catalog.update-catalog-template.sh
