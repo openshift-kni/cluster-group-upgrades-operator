@@ -164,14 +164,12 @@ evaluated and every applicable `Deny` validation must pass.
    with only CR write permission must be rejected by the corresponding policy.
    A trusted administrator and the actual controller ServiceAccount must pass.
    A successful `oc auth can-i` checks RBAC only and does not test admission.
-4. If upgrading from the experimental webhook implementation, verify OLM has
-   removed its old webhook registration. For a manual deployment, remove only
-   the old TALM ValidatingWebhookConfiguration after verifying VAP enforcement.
-   A stale webhook targeting the removed Service can block requests regardless
-   of a successful VAP decision. Keep untrusted writes restricted throughout
-   the transition and validate again afterward.
-5. Restore intended access only after those checks. An OLM upgrade/rollback must
-   be tested in a disposable OpenShift cluster before release.
+4. Confirm that the VAPs and their bindings remain present, have completed
+   API-server type checking, and report no policy drift. If a policy or binding
+   is deleted or modified, TALM must recreate or reconcile it before normal
+   CGU/IBGU processing is restored.
+5. Restore intended access only after those checks. An OLM upgrade or rollback
+   must be tested in a disposable OpenShift cluster before release.
 
 Policies and bindings are intentionally retained when the operator stops. They
 have an owner reference to the corresponding TALM CRD, so deleting the CRD can
