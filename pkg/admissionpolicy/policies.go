@@ -32,11 +32,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-const (
-	managedByLabel = "app.kubernetes.io/managed-by"
-	managerName    = "cluster-group-upgrades-operator"
-)
-
 // Keep the reviewable CEL source with the binary, not in OLM's bundle manifests.
 // This branch uses Placement. A PlacementRule-based release needs its own profile.
 //
@@ -79,7 +74,6 @@ func desiredObjects() ([]client.Object, error) {
 		default:
 			return nil, fmt.Errorf("unexpected embedded admission object %T", decoded)
 		}
-		obj.SetLabels(map[string]string{managedByLabel: managerName})
 	}
 	if len(policies) != 2 || len(bindings) != 2 {
 		return nil, fmt.Errorf("expected two TALM policies and two bindings")

@@ -34,8 +34,11 @@ const (
 	requestTimeout    = 10 * time.Second
 )
 
-// Manager is a leader-elected runnable using an uncached client. It owns only
-// its explicitly marked objects and retains them when the operator stops.
+const fieldManager = "cluster-group-upgrades-operator"
+
+// Manager is a leader-elected runnable using an uncached client. It manages
+// only the fields declared in its server-side apply configurations and retains
+// the admission objects when the operator stops.
 type Manager struct {
 	client  client.Client
 	desired []client.Object
@@ -53,7 +56,7 @@ func New(apiClient client.Client) (*Manager, error) {
 // Creation cannot be restricted with resourceNames. Reads and updates can.
 // No permission to delete, list or watch admission policies is required.
 // +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,verbs=create
-// +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,resourceNames=talm-cgu-required-privileges;talm-ibgu-required-privileges,verbs=get;update
+// +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,resourceNames=talm-cgu-required-privileges;talm-ibgu-required-privileges,verbs=get;update;patch
 
 func (m *Manager) NeedLeaderElection() bool { return true }
 
@@ -73,10 +76,6 @@ func (m *Manager) Start(ctx context.Context) error {
 		case <-ticker.C:
 		}
 	}
-}
-
-func owned(actual client.Object) bool {
-	return actual.GetLabels()[managedByLabel] == managerName
 }
 
 func spec(object client.Object) any {
@@ -124,30 +123,17 @@ func (m *Manager) ensure(ctx context.Context) error {
 func (m *Manager) ensureObject(ctx context.Context, desired client.Object) error {
 	actual := desired.DeepCopyObject().(client.Object)
 	err := m.client.Get(ctx, client.ObjectKeyFromObject(desired), actual)
-	if apierrors.IsNotFound(err) {
-		return m.client.Create(ctx, desired.DeepCopyObject().(client.Object))
-	}
-	if err != nil {
+	if err != nil && !apierrors.IsNotFound(err) {
 		return err
 	}
-	if !owned(actual) {
-		return fmt.Errorf("refusing to replace unmanaged admission object %s (%T); explicit adoption is required", desired.GetName(), desired)
-	}
-	if !actual.GetDeletionTimestamp().IsZero() {
+	if err == nil && !actual.GetDeletionTimestamp().IsZero() {
 		return fmt.Errorf("admission object %s (%T) is being deleted", desired.GetName(), desired)
 	}
-	if equality.Semantic.DeepEqual(spec(actual), spec(desired)) {
-		return nil
-	}
-	// Preserve metadata and resourceVersion. Update conflicts retry next cycle;
-	// do not take ownership of arbitrary customer policies or overwrite status.
-	switch object := actual.(type) {
-	case *admissionv1.ValidatingAdmissionPolicy:
-		object.Spec = desired.(*admissionv1.ValidatingAdmissionPolicy).DeepCopy().Spec
-	case *admissionv1.ValidatingAdmissionPolicyBinding:
-		object.Spec = desired.(*admissionv1.ValidatingAdmissionPolicyBinding).DeepCopy().Spec
-	}
-	return m.client.Update(ctx, actual)
+	// Server-side apply adopts the named object and claims only the fields in
+	// the desired configuration. ForceOwnership makes the operator authoritative
+	// for those fields while preserving fields managed by other actors.
+	return m.client.Patch(ctx, desired.DeepCopyObject().(client.Object), client.Apply,
+		client.FieldOwner(fieldManager), client.ForceOwnership)
 }
 
 // Check gates every business reconcile and readiness through uncached reads.
@@ -161,7 +147,7 @@ func (m *Manager) Check(ctx context.Context) error {
 		if err := m.client.Get(ctx, client.ObjectKeyFromObject(desired), actual); err != nil {
 			return fmt.Errorf("TALM admission policy check failed for %s: %w", desired.GetName(), err)
 		}
-		if !owned(actual) || !actual.GetDeletionTimestamp().IsZero() ||
+		if !actual.GetDeletionTimestamp().IsZero() ||
 			!equality.Semantic.DeepEqual(spec(actual), spec(desired)) {
 			return fmt.Errorf("TALM admission object %s (%T) does not match the managed configuration", desired.GetName(), desired)
 		}

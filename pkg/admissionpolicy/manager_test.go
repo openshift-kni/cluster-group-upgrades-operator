@@ -35,7 +35,8 @@ func newTestManager(t *testing.T) (*Manager, client.Client) {
 		t.Fatal(err)
 	}
 	c := fake.NewClientBuilder().WithScheme(scheme).
-		WithStatusSubresource(&admissionv1.ValidatingAdmissionPolicy{}).Build()
+		WithStatusSubresource(&admissionv1.ValidatingAdmissionPolicy{}).
+		WithReturnManagedFields().Build()
 	m, err := New(c)
 	if err != nil {
 		t.Fatal(err)
@@ -88,7 +89,7 @@ func TestBootstrapAndRepair(t *testing.T) {
 	if err := c.Get(ctx, key, b); err != nil {
 		t.Fatal(err)
 	}
-	b.Spec.ValidationActions = []admissionv1.ValidationAction{admissionv1.Warn}
+	b.Spec.PolicyName = "different-policy"
 	if err := c.Update(ctx, b); err != nil {
 		t.Fatal(err)
 	}
@@ -115,26 +116,23 @@ func TestBootstrapAndRepair(t *testing.T) {
 	}
 }
 
-func TestUnmanagedObjectsAreNeverAdopted(t *testing.T) {
+func TestExistingObjectsAreAdoptedWithServerSideApply(t *testing.T) {
 	for _, which := range []int{0, 2} {
-		for _, foreign := range []bool{false, true} {
-			m, c := newTestManager(t)
-			obj := m.desired[which].DeepCopyObject().(client.Object)
-			if foreign {
-				obj.SetLabels(map[string]string{managedByLabel: "another-manager"})
-			} else {
-				obj.SetLabels(nil)
-				obj.SetAnnotations(nil)
-			}
-			if err := c.Create(context.Background(), obj); err != nil {
-				t.Fatal(err)
-			}
-			if err := m.ensureObject(context.Background(), m.desired[which]); err == nil {
-				t.Fatal("unexpected adoption")
-			}
-			if err := m.Check(context.Background()); err == nil {
-				t.Fatal("unmanaged object accepted")
-			}
+		m, c := newTestManager(t)
+		obj := m.desired[which].DeepCopyObject().(client.Object)
+		obj.SetLabels(map[string]string{"external": "preserved"})
+		if err := c.Create(context.Background(), obj); err != nil {
+			t.Fatal(err)
+		}
+		if err := m.ensureObject(context.Background(), m.desired[which]); err != nil {
+			t.Fatal(err)
+		}
+		actual := m.desired[which].DeepCopyObject().(client.Object)
+		if err := c.Get(context.Background(), client.ObjectKeyFromObject(actual), actual); err != nil {
+			t.Fatal(err)
+		}
+		if actual.GetLabels()["external"] != "preserved" {
+			t.Fatal("server-side apply removed an external label")
 		}
 	}
 }
@@ -190,7 +188,7 @@ func TestReadFailure(t *testing.T) {
 	}
 }
 
-func TestDefaultingDoesNotChangeGeneration(t *testing.T) {
+func TestDefaultingDoesNotCauseSpecDrift(t *testing.T) {
 	m, c := readyManager(t)
 	ctx := context.Background()
 	p := &admissionv1.ValidatingAdmissionPolicy{}
@@ -202,14 +200,13 @@ func TestDefaultingDoesNotChangeGeneration(t *testing.T) {
 	if err := c.Update(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	before := p.ResourceVersion
 	if err := m.ensure(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Get(ctx, client.ObjectKeyFromObject(p), p); err != nil {
 		t.Fatal(err)
 	}
-	if p.ResourceVersion != before {
-		t.Fatal("unnecessary policy update")
+	if p.Spec.MatchConstraints.NamespaceSelector == nil || p.Spec.MatchConstraints.ObjectSelector == nil {
+		t.Fatal("defaulted selectors were not preserved")
 	}
 }

@@ -114,8 +114,8 @@ an uncached client. It waits for policy type-check status without warnings befor
 creating the corresponding binding. It repairs spec drift and missing objects.
 
 Readiness and each CGU, IBGU, and automatic ManagedCluster-to-CGU reconciliation
-verify all four persisted objects with uncached reads. Missing objects, ownership
-conflicts, spec drift, stale type-check status, or API errors block those
+verify all four persisted objects with uncached reads. Missing objects, spec
+drift, stale type-check status, or API errors block those
 reconciliations. A request already in flight is not cancelled by a later change.
 
 These checks **do not prove that every API server has observed the bindings**.
@@ -125,49 +125,38 @@ and CRD matches. Verify real requests during rollout. An object admitted before
 activation, or during a gap, can still be processed after the policies are ready;
 this implementation does not record trustworthy admission provenance.
 
-The operator has `create` on the two admission kinds and `get/update` restricted
+The operator has `create` on the two admission kinds and `get/update/patch` restricted
 to the two TALM names. Kubernetes RBAC cannot restrict `create` by resource name.
 These are sensitive cluster permissions; they belong only to the operator's
 installation role. The operator does not need list, watch, delete, or permission
 to read user RoleBindings for this implementation.
 
-## Existing policies and adoption
+## Existing policies and server-side apply
 
-The operator manages the two fixed global policy names and their bindings.
-Managed objects carry this label:
+The operator manages the two fixed global policy names and their bindings through
+Server-Side Apply with field manager `cluster-group-upgrades-operator` and forced
+ownership of the fields declared in its embedded configuration. If an object with
+the same name already exists, TALM adopts the fields it declares and preserves
+fields managed by other actors. It does not require an ownership label.
 
-```yaml
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: cluster-group-upgrades-operator
-```
+Administrators must compare an existing policy and binding with the embedded
+configuration before installation. Fields managed by TALM, including the match
+rules, validation expressions, failure policy, and validation actions, are
+authoritative and may be replaced during reconciliation. Unmanaged metadata and
+other fields are preserved where the API's field ownership permits it.
 
-An existing object with this label missing or different is not overwritten.
-This includes manually installed KCS policies with the same names. The operator
-reports the conflict and remains unready until an administrator resolves it.
-These objects form one cluster-wide policy set, independent of the operator namespace.
-
-To intentionally adopt existing policies, first back up and compare their specs
-with the embedded YAML. Adoption authorizes the operator to replace their entire
-specs, including any custom exceptions or Audit/Warn settings. Once reviewed,
-an administrator can mark the four existing objects:
-
-```bash
-for resource in validatingadmissionpolicies validatingadmissionpolicybindings; do
-  for name in talm-cgu-required-privileges talm-ibgu-required-privileges; do
-    oc label "$resource" "$name" \
-      app.kubernetes.io/managed-by=cluster-group-upgrades-operator --overwrite
-  done
-done
-```
+An existing VAP or binding with a different name is not adopted and can remain
+active independently. If it matches CGU or IBGU requests, both policies are
+evaluated and every applicable `Deny` validation must pass.
 
 ## Rollout, upgrade, and uninstall
 
 1. Review existing CGUs/IBGUs and referenced inputs before enabling or resuming
    reconciliation. Restrict untrusted writes during rollout; admission does not
    revalidate old objects.
-2. Resolve existing policy ownership, then deploy the operator with its generated
-   ClusterRole/CSV. Wait for both policies and bindings and operator readiness.
+2. Review existing policies and bindings with the same names, then deploy the
+   operator with its generated ClusterRole/CSV. Wait for both policies and
+   bindings and operator readiness.
 3. Test server-side dry-run CREATE, UPDATE/PATCH, and DELETE for both CRs. A caller
    with only CR write permission must be rejected by the corresponding policy.
    A trusted administrator and the actual controller ServiceAccount must pass.
@@ -182,9 +171,9 @@ done
    be tested in a disposable OpenShift cluster before release.
 
 Policies and bindings are intentionally retained when the operator stops or is
-uninstalled; they have no namespaced owner reference. Admission continues without
-the operator pod. A rollback can leave the newer policy profile enforced. Review
-compatibility explicitly. Changing the installed specs manually is temporary:
+uninstalled; they have no owner reference. Admission continues without the
+operator pod. A rollback can leave the newer policy profile enforced. Review
+compatibility explicitly. Changing fields managed by TALM manually is temporary:
 the active operator restores them on its next reconciliation.
 
 If TALM is fully removed and these policies should also be removed, an
@@ -194,7 +183,7 @@ or uninstall.
 
 ## Local verification
 
-Unit tests cover bootstrap, ownership conflicts, drift repair, missing bindings,
+Unit tests cover bootstrap, existing-object adoption, drift repair, missing bindings,
 stale/warning status, API failures, and reconciliation gates:
 
 ```bash
