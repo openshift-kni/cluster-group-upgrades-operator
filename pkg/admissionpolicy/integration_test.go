@@ -159,6 +159,34 @@ func TestAdmissionIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+
+	// Install the older standalone KCS profile under the same object names.
+	// The manager must replace the policy expressions with its embedded
+	// configuration before the admission cases below run.
+	legacyExpressions := map[string]string{}
+	for _, desired := range m.desired {
+		legacy := desired.DeepCopyObject().(client.Object)
+		if policy, ok := legacy.(*admissionv1.ValidatingAdmissionPolicy); ok {
+			_, conjunction, found := strings.Cut(policy.Spec.Validations[0].Expression, "||")
+			if !found {
+				t.Fatalf("policy %s has no admin-group branch", policy.Name)
+			}
+			policy.Spec.Validations[0].Expression = strings.TrimSpace(conjunction)
+			legacyExpressions[policy.Name] = policy.Spec.Validations[0].Expression
+		}
+		create(legacy)
+		if policy, ok := legacy.(*admissionv1.ValidatingAdmissionPolicy); ok {
+			actual := &admissionv1.ValidatingAdmissionPolicy{}
+			if err := admin.Get(ctx, client.ObjectKeyFromObject(policy), actual); err != nil {
+				t.Fatal(err)
+			}
+			actual.Status.ObservedGeneration = actual.Generation
+			actual.Status.TypeChecking = &admissionv1.TypeChecking{}
+			if err := admin.Status().Update(ctx, actual); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 	var last error
 	err = wait.PollUntilContextTimeout(ctx, 200*time.Millisecond, 30*time.Second, true, func(ctx context.Context) (bool, error) {
 		last = m.ensure(ctx)
@@ -201,7 +229,22 @@ func TestAdmissionIntegration(t *testing.T) {
 	if p.Generation != generation {
 		t.Fatal("API defaulting caused policy churn")
 	}
+	for _, desired := range m.desired {
+		policy, ok := desired.(*admissionv1.ValidatingAdmissionPolicy)
+		if !ok {
+			continue
+		}
+		actual := &admissionv1.ValidatingAdmissionPolicy{}
+		if err := admin.Get(ctx, client.ObjectKeyFromObject(policy), actual); err != nil {
+			t.Fatal(err)
+		}
+		if actual.Spec.Validations[0].Expression == legacyExpressions[policy.Name] {
+			t.Fatalf("policy %s was not replaced by the managed expression", policy.Name)
+		}
+	}
 
+	// Grant both admin groups write access to both CRs. This isolates the
+	// opposite-type denial to the VAP rather than ordinary RBAC.
 	create(&rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: "cr-writer", Namespace: "vap-test"}, Rules: []rbacv1.PolicyRule{
 		{APIGroups: []string{"ran.openshift.io"}, Resources: []string{"clustergroupupgrades"}, Verbs: []string{"get", "create", "update", "patch", "delete"}},
 		{APIGroups: []string{"lcm.openshift.io"}, Resources: []string{"imagebasedgroupupgrades"}, Verbs: []string{"get", "create", "update", "patch", "delete"}},
@@ -210,12 +253,17 @@ func TestAdmissionIntegration(t *testing.T) {
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "cr-writer"},
 		Subjects: []rbacv1.Subject{{Kind: "User", APIGroup: rbacv1.GroupName, Name: "user1"}},
 	})
-	create(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "talm-admins", Namespace: "vap-test"},
+	create(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "talm-cgu-admins", Namespace: "vap-test"},
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "cr-writer"},
-		Subjects: []rbacv1.Subject{{Kind: "Group", APIGroup: rbacv1.GroupName, Name: "talm-admins"}},
+		Subjects: []rbacv1.Subject{{Kind: "Group", APIGroup: rbacv1.GroupName, Name: "talm-cgu-admins"}},
+	})
+	create(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "talm-ibgu-admins", Namespace: "vap-test"},
+		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "cr-writer"},
+		Subjects: []rbacv1.Subject{{Kind: "Group", APIGroup: rbacv1.GroupName, Name: "talm-ibgu-admins"}},
 	})
 	user := newCaller("user1", "system:authenticated")
-	groupAdmin := newCaller("group-admin", "system:authenticated", "talm-admins")
+	cguGroupAdmin := newCaller("cgu-group-admin", "system:authenticated", "talm-cgu-admins")
+	ibguGroupAdmin := newCaller("ibgu-group-admin", "system:authenticated", "talm-ibgu-admins")
 	for i, typ := range types {
 		kind := []string{"cgu", "ibgu"}[i]
 		policy := "talm-" + kind + "-required-privileges"
@@ -225,11 +273,18 @@ func TestAdmissionIntegration(t *testing.T) {
 		fixture.SetName("probe-" + kind)
 		fixture.SetNamespace("vap-test")
 		create(fixture)
-		for _, caller := range []struct {
+		callers := []struct {
 			name   string
 			c      client.Client
 			denied bool
-		}{{"user1", user, true}, {"talm-admins member", groupAdmin, false}, {"administrator", admin, false}, {"operator", operator, false}} {
+		}{
+			{"user1", user, true},
+			{"talm-cgu-admins member", cguGroupAdmin, kind != "cgu"},
+			{"talm-ibgu-admins member", ibguGroupAdmin, kind != "ibgu"},
+			{"administrator", admin, false},
+			{"operator", operator, false},
+		}
+		for _, caller := range callers {
 			// Wait for RBAC and VAP propagation using the same dry-run CREATE.
 			probe := fixture.DeepCopy()
 			probe.SetResourceVersion("")

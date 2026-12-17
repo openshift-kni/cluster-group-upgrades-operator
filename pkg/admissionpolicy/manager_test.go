@@ -19,10 +19,12 @@ package admissionpolicy
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	admissionv1 "k8s.io/api/admissionregistration/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
@@ -83,6 +85,78 @@ func readyManager(t *testing.T) (*Manager, client.Client) {
 		t.Fatal(err)
 	}
 	return m, c
+}
+
+func TestPolicyAdminGroups(t *testing.T) {
+	m, _ := newTestManager(t)
+	expected := map[string]string{
+		"talm-cgu-required-privileges":  "talm-cgu-admins",
+		"talm-ibgu-required-privileges": "talm-ibgu-admins",
+	}
+	seen := 0
+	for _, desired := range m.desired {
+		policy, ok := desired.(*admissionv1.ValidatingAdmissionPolicy)
+		if !ok {
+			continue
+		}
+		group, ok := expected[policy.Name]
+		if !ok {
+			t.Fatalf("unexpected policy %s", policy.Name)
+		}
+		seen++
+		if len(policy.Spec.Validations) != 1 {
+			t.Fatalf("policy %s has %d validations, want 1", policy.Name, len(policy.Spec.Validations))
+		}
+		expression := policy.Spec.Validations[0].Expression
+		want := "request.userInfo.groups.exists(group, group == '" + group + "')"
+		if !strings.Contains(expression, want) {
+			t.Fatalf("policy %s does not reference %s: %s", policy.Name, group, expression)
+		}
+	}
+	if seen != len(expected) {
+		t.Fatalf("checked %d policies, want %d", seen, len(expected))
+	}
+}
+
+func TestLegacyKCSProfileIsReplaced(t *testing.T) {
+	m, c := newTestManager(t)
+	ctx := context.Background()
+	legacyExpressions := map[string]string{}
+	for _, desired := range m.desired {
+		legacy := desired.DeepCopyObject().(client.Object)
+		policy, ok := legacy.(*admissionv1.ValidatingAdmissionPolicy)
+		if ok {
+			_, conjunction, found := strings.Cut(policy.Spec.Validations[0].Expression, "||")
+			if !found {
+				t.Fatalf("policy %s has no admin-group branch", policy.Name)
+			}
+			policy.Spec.Validations[0].Expression = strings.TrimSpace(conjunction)
+			legacyExpressions[policy.Name] = policy.Spec.Validations[0].Expression
+		}
+		if err := c.Create(ctx, legacy); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checked(t, m, c)
+	if err := m.ensure(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for _, desired := range m.desired {
+		policy, ok := desired.(*admissionv1.ValidatingAdmissionPolicy)
+		if !ok {
+			continue
+		}
+		actual := &admissionv1.ValidatingAdmissionPolicy{}
+		if err := c.Get(ctx, client.ObjectKeyFromObject(policy), actual); err != nil {
+			t.Fatal(err)
+		}
+		if actual.Spec.Validations[0].Expression == legacyExpressions[policy.Name] {
+			t.Fatalf("policy %s was not replaced by the managed expression", policy.Name)
+		}
+		if !equality.Semantic.DeepEqual(spec(actual), spec(policy)) {
+			t.Fatalf("policy %s does not match the managed spec", policy.Name)
+		}
+	}
 }
 
 func TestBootstrapAndRepair(t *testing.T) {

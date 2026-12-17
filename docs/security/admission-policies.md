@@ -17,9 +17,10 @@ Metrics TLS remains unchanged.
 The API server evaluates the requesting identity's effective RBAC permissions.
 Existing RBAC must first allow the operation on CGU/IBGU. Admission additionally
 requires **all** privileges in the applicable policy; an RBAC grant on the CR alone
-is insufficient. Members of the explicitly named `talm-admins` group are an
-exception and are allowed by the policy after RBAC has granted them write access
-to the TALM CRs. The controller passes using its existing resource permissions.
+is insufficient. Members of the explicitly named `talm-cgu-admins` and
+`talm-ibgu-admins` groups are exceptions for their corresponding CR type and are
+allowed by the policy after RBAC has granted them write access to that TALM CR.
+The controller passes using its existing resource permissions.
 
 Both policies apply to CREATE, UPDATE (including PATCH), and DELETE of the main
 CR in every namespace, with `failurePolicy: Fail` and binding actions `Deny, Audit`.
@@ -57,26 +58,46 @@ who supplied referenced inputs, or authorize existing CRs retrospectively.
 Do not grant broad cluster permissions to a tenant or GitOps identity merely to
 make admission succeed. Review legitimate callers before rollout.
 
-## Configuring the talm-admins group
+## Configuring the TALM admin groups
 
-The VAPs recognize the exact group name `talm-admins`. Kubernetes does not create
-or manage group membership; the group must be defined and protected by the
-cluster's configured identity provider. The group name is supplied by the
-authenticated request in `request.userInfo.groups`.
+The VAPs recognize the exact group names `talm-cgu-admins` for CGU and
+`talm-ibgu-admins` for IBGU. Kubernetes does not create or manage group
+membership; the groups must be defined and protected by the cluster's configured
+identity provider. The group names are supplied by the authenticated request in
+`request.userInfo.groups`.
 
-An administrator must also grant the group write access to CGU and IBGU resources.
-For example, the following optional RBAC manifest grants the group access to the
-two TALM CRs:
+An administrator must also grant each group write access to its corresponding
+TALM CR. For example, the following optional RBAC manifests grant each group
+access only to its own CR:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: talm-admin
+  name: talm-cgu-admin
 rules:
 - apiGroups: [ran.openshift.io]
   resources: [clustergroupupgrades]
   verbs: [create, get, list, watch, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: talm-cgu-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: talm-cgu-admin
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: talm-cgu-admins
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: talm-ibgu-admin
+rules:
 - apiGroups: [lcm.openshift.io]
   resources: [imagebasedgroupupgrades]
   verbs: [create, get, list, watch, update, patch, delete]
@@ -84,22 +105,22 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: talm-admin
+  name: talm-ibgu-admin
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: talm-admin
+  name: talm-ibgu-admin
 subjects:
 - apiGroup: rbac.authorization.k8s.io
   kind: Group
-  name: talm-admins
+  name: talm-ibgu-admins
 ```
 
 This RBAC manifest is intentionally optional and must be reviewed and applied by
 the cluster administrator. The operator does not create the group or install this
-binding automatically. Anyone who can add identities to `talm-admins` can bypass
-the additional permission checks, so group membership must be restricted to
-trusted administrators.
+binding automatically. Anyone who can add identities to `talm-cgu-admins` or
+`talm-ibgu-admins` can bypass the additional permission checks for that CR type,
+so group membership must be restricted to trusted administrators.
 
 ## Requirements and lifecycle
 
@@ -162,7 +183,8 @@ evaluated and every applicable `Deny` validation must pass.
    bindings and operator readiness.
 3. Test server-side dry-run CREATE, UPDATE/PATCH, and DELETE for both CRs. A caller
    with only CR write permission must be rejected by the corresponding policy.
-   A trusted administrator and the actual controller ServiceAccount must pass.
+   A trusted administrator for each CR type and the actual controller ServiceAccount
+   must pass.
    A successful `oc auth can-i` checks RBAC only and does not test admission.
 4. Confirm that the VAPs and their bindings remain present, have completed
    API-server type checking, and report no policy drift. If a policy or binding
@@ -191,8 +213,9 @@ remain active and must be deleted explicitly if they are no longer wanted.
 
 ## Local verification
 
-Unit tests cover bootstrap, existing-object adoption, drift repair, missing bindings,
-stale/warning status, API failures, and reconciliation gates:
+Unit tests cover bootstrap, existing-object adoption, legacy KCS profile
+replacement, drift repair, missing bindings, stale/warning status, API failures,
+and reconciliation gates:
 
 ```bash
 go test -mod=vendor ./pkg/admissionpolicy/... ./controllers/...
@@ -211,11 +234,17 @@ KUBEBUILDER_ASSETS=/path/to/envtest/binaries \
 
 The test uses the generated manager ClusterRole to install the policies and
 checks real API-server CEL admission for CREATE, UPDATE, PATCH, and DELETE of
-both CRs: CR-only user denied, administrator and operator allowed; reads remain
-allowed. The local control plane has no kube-controller-manager, so the test
+both CRs: CR-only user denied, the corresponding type-specific group admin
+allowed, the opposite group admin denied, and administrator and operator allowed;
+reads remain allowed. The local control plane has no kube-controller-manager, so the test
 supplies its asynchronous type-check status. Admission compilation, RBAC, and
 request evaluation are real. This does not test OLM upgrade/uninstall lifecycle,
 multi-API-server propagation, or an actual TALM/spoke workflow.
+
+The integration test first installs the older standalone KCS profile under the
+same policy and binding names, with the admin-group branch omitted. The manager
+then replaces those objects with its embedded configuration before the admission
+cases above run.
 
 References:
 

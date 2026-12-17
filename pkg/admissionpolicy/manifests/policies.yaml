@@ -104,7 +104,7 @@ spec:
         .check('get').allowed()
   validations:
   - expression: |-
-      request.userInfo.groups.exists(group, group == 'talm-admins') ||
+      request.userInfo.groups.exists(group, group == 'talm-cgu-admins') ||
       (
       variables.canWritePlacements &&
       variables.canRemovePlacements &&
@@ -184,7 +184,7 @@ spec:
         .check('get').allowed()
   validations:
   - expression: |-
-      request.userInfo.groups.exists(group, group == 'talm-admins') ||
+      request.userInfo.groups.exists(group, group == 'talm-ibgu-admins') ||
       (
       variables.canCreateManifestWorkReplicaSets &&
       variables.canCreateManifestWorks &&
