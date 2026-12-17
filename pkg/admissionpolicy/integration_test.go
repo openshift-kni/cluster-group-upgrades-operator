@@ -35,6 +35,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/wait"
+	"k8s.io/client-go/discovery"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -80,13 +81,18 @@ func TestAdmissionIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	discoveryClient, err := discovery.NewDiscoveryClientForConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
 	create := func(obj client.Object) {
 		t.Helper()
 		if err := admin.Create(ctx, obj); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, crd := range crds {
+	for i, crd := range crds {
+		typ := types[i]
 		create(crd)
 		err := wait.PollUntilContextTimeout(ctx, 100*time.Millisecond, 20*time.Second, true, func(ctx context.Context) (bool, error) {
 			if err := admin.Get(ctx, client.ObjectKeyFromObject(crd), crd); err != nil {
@@ -101,6 +107,24 @@ func TestAdmissionIntegration(t *testing.T) {
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+		var discoveryErr error
+		err = wait.PollUntilContextTimeout(ctx, 100*time.Millisecond, 20*time.Second, true, func(ctx context.Context) (bool, error) {
+			resources, err := discoveryClient.ServerResourcesForGroupVersion(typ.group + "/v1alpha1")
+			if err != nil {
+				discoveryErr = err
+				return false, nil
+			}
+			for _, resource := range resources.APIResources {
+				if resource.Name == typ.plural {
+					return true, nil
+				}
+			}
+			discoveryErr = fmt.Errorf("resource %s is not listed", typ.plural)
+			return false, nil
+		})
+		if err != nil {
+			t.Fatalf("CRD %s established but discovery did not publish %s: %v", crd.Name, typ.group+"/v1alpha1/"+typ.plural, discoveryErr)
 		}
 	}
 	create(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "vap-test"}})
