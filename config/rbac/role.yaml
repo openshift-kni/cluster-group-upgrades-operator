@@ -46,6 +46,24 @@ rules:
   - update
   - watch
 - apiGroups:
+  - admissionregistration.k8s.io
+  resources:
+  - validatingadmissionpolicies
+  - validatingadmissionpolicybindings
+  verbs:
+  - create
+- apiGroups:
+  - admissionregistration.k8s.io
+  resourceNames:
+  - talm-cgu-required-privileges
+  - talm-ibgu-required-privileges
+  resources:
+  - validatingadmissionpolicies
+  - validatingadmissionpolicybindings
+  verbs:
+  - get
+  - update
+- apiGroups:
   - authentication.k8s.io
   resources:
   - tokenreviews

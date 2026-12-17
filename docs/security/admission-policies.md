@@ -1,0 +1,181 @@
+# TALM admission policies
+
+TALM installs and maintains two ValidatingAdmissionPolicies (VAPs) and their
+bindings through the Kubernetes API at runtime:
+
+- `talm-cgu-required-privileges` protects ClusterGroupUpgrade (CGU).
+- `talm-ibgu-required-privileges` protects ImageBasedGroupUpgrade (IBGU).
+
+The policies are embedded from `pkg/admissionpolicy/manifests/policies.yaml` into
+the operator binary. The OLM bundle contains the operator's management permissions
+rather than the VAP objects. There is no admission webhook,
+webhook Service, serving certificate, or additional admission authorization role.
+Metrics TLS remains unchanged.
+
+## Authorization model
+
+The API server evaluates the requesting identity's effective RBAC permissions.
+Existing RBAC must first allow the operation on CGU/IBGU. Admission additionally
+requires **all** privileges in the applicable policy; an RBAC grant on the CR alone
+is insufficient. There is no exemption for a username, group, or the TALM
+ServiceAccount. The controller passes using its existing resource permissions.
+
+Both policies apply to CREATE, UPDATE (including PATCH), and DELETE of the main
+CR in every namespace, with `failurePolicy: Fail` and binding actions `Deny, Audit`.
+They do not match GET/LIST/WATCH or subresources such as `/status`. They do not
+intercept ManifestWork, PreCachingConfig, or BackupContent requests.
+
+The CGU policy checks these cluster-wide permissions:
+
+- Placement and PlacementBinding: create, update, delete, deletecollection.
+- Policy: get, list.
+- ManifestWork: create, delete, deletecollection.
+- ManifestWorkReplicaSet: get.
+- ManagedClusterView: create, update, delete, deletecollection.
+- ManagedClusterAction: create, delete, deletecollection.
+- ManagedCluster: update.
+- ConfigMap and PreCachingConfig: get.
+
+The IBGU policy checks these cluster-wide permissions:
+
+- ManifestWorkReplicaSet: create.
+- ManifestWork: create, delete, deletecollection.
+- ManagedCluster: update.
+- ConfigMap and Secret: get.
+
+The exact API groups, verbs, variables, and final AND expressions are reviewable
+in the embedded YAML. BackupContent is deliberately not required by this profile.
+This branch uses Placement. Backporting requires reviewing the target release's
+APIs and using PlacementRule when that release uses it; OCP version alone does not
+select the profile. Missing resources do not cause the checks to be skipped.
+
+This is a coarse privilege prerequisite, not authorization against each selected
+managed cluster. It applies even when an individual operation does not use every
+checked permission. It does not make arbitrary manifests or images safe, validate
+who supplied referenced inputs, or authorize existing CRs retrospectively.
+Do not grant broad cluster permissions to a tenant or GitOps identity merely to
+make admission succeed. Review legitimate callers before rollout.
+
+## Requirements and lifecycle
+
+The implementation requires the stable `admissionregistration.k8s.io/v1` VAP API
+(Kubernetes 1.30+, available in OCP 4.17+). The CSV declares the two required
+native APIs so OLM can verify that the cluster provides them. The release bundle
+generation process sets `minKubeVersion`. The operator must run with its generated
+RBAC.
+
+A leader-elected manager reconciles the embedded objects every ten seconds using
+an uncached client. It waits for policy type-check status without warnings before
+creating the corresponding binding. It repairs spec drift and missing objects.
+
+Readiness and each CGU, IBGU, and automatic ManagedCluster-to-CGU reconciliation
+verify all four persisted objects with uncached reads. Missing objects, ownership
+conflicts, spec drift, stale type-check status, or API errors block those
+reconciliations. A request already in flight is not cancelled by a later change.
+
+These checks **do not prove that every API server has observed the bindings**.
+Admission configuration propagates asynchronously. Type-check status is also not
+an enforcement test, and Kubernetes has limitations when type-checking wildcard
+and CRD matches. Verify real requests during rollout. An object admitted before
+activation, or during a gap, can still be processed after the policies are ready;
+this implementation does not record trustworthy admission provenance.
+
+The operator has `create` on the two admission kinds and `get/update` restricted
+to the two TALM names. Kubernetes RBAC cannot restrict `create` by resource name.
+These are sensitive cluster permissions; they belong only to the operator's
+installation role. The operator does not need list, watch, delete, or permission
+to read user RoleBindings for this implementation.
+
+## Existing policies and adoption
+
+The operator manages the two fixed global policy names and their bindings.
+Managed objects carry this label:
+
+```yaml
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: cluster-group-upgrades-operator
+```
+
+An existing object with this label missing or different is not overwritten.
+This includes manually installed KCS policies with the same names. The operator
+reports the conflict and remains unready until an administrator resolves it.
+These objects form one cluster-wide policy set, independent of the operator namespace.
+
+To intentionally adopt existing policies, first back up and compare their specs
+with the embedded YAML. Adoption authorizes the operator to replace their entire
+specs, including any custom exceptions or Audit/Warn settings. Once reviewed,
+an administrator can mark the four existing objects:
+
+```bash
+for resource in validatingadmissionpolicies validatingadmissionpolicybindings; do
+  for name in talm-cgu-required-privileges talm-ibgu-required-privileges; do
+    oc label "$resource" "$name" \
+      app.kubernetes.io/managed-by=cluster-group-upgrades-operator --overwrite
+  done
+done
+```
+
+## Rollout, upgrade, and uninstall
+
+1. Review existing CGUs/IBGUs and referenced inputs before enabling or resuming
+   reconciliation. Restrict untrusted writes during rollout; admission does not
+   revalidate old objects.
+2. Resolve existing policy ownership, then deploy the operator with its generated
+   ClusterRole/CSV. Wait for both policies and bindings and operator readiness.
+3. Test server-side dry-run CREATE, UPDATE/PATCH, and DELETE for both CRs. A caller
+   with only CR write permission must be rejected by the corresponding policy.
+   A trusted administrator and the actual controller ServiceAccount must pass.
+   A successful `oc auth can-i` checks RBAC only and does not test admission.
+4. If upgrading from the experimental webhook implementation, verify OLM has
+   removed its old webhook registration. For a manual deployment, remove only
+   the old TALM ValidatingWebhookConfiguration after verifying VAP enforcement.
+   A stale webhook targeting the removed Service can block requests regardless
+   of a successful VAP decision. Keep untrusted writes restricted throughout
+   the transition and validate again afterward.
+5. Restore intended access only after those checks. An OLM upgrade/rollback must
+   be tested in a disposable OpenShift cluster before release.
+
+Policies and bindings are intentionally retained when the operator stops or is
+uninstalled; they have no namespaced owner reference. Admission continues without
+the operator pod. A rollback can leave the newer policy profile enforced. Review
+compatibility explicitly. Changing the installed specs manually is temporary:
+the active operator restores them on its next reconciliation.
+
+If TALM is fully removed and these policies should also be removed, an
+administrator must verify ownership and delete the two bindings and policies
+explicitly. The operator does not automatically weaken admission during shutdown
+or uninstall.
+
+## Local verification
+
+Unit tests cover bootstrap, ownership conflicts, drift repair, missing bindings,
+stale/warning status, API failures, and reconciliation gates:
+
+```bash
+go test -mod=vendor ./pkg/admissionpolicy/... ./controllers/...
+```
+
+An opt-in integration test starts temporary etcd and kube-apiserver binaries on
+loopback. It never reads kubeconfig or connects to an existing cluster. Supply
+compatible envtest binaries (tested with Kubernetes 1.34.1):
+
+```bash
+TALM_VAP_ENVTEST=1 \
+KUBEBUILDER_ASSETS=/path/to/envtest/binaries \
+  go test -mod=vendor -v ./pkg/admissionpolicy/... \
+    -run TestAdmissionIntegration -count=1
+```
+
+The test uses the generated manager ClusterRole to install the policies and
+checks real API-server CEL admission for CREATE, UPDATE, PATCH, and DELETE of
+both CRs: CR-only user denied, administrator and operator allowed; reads remain
+allowed. The local control plane has no kube-controller-manager, so the test
+supplies its asynchronous type-check status. Admission compilation, RBAC, and
+request evaluation are real. This does not test OLM upgrade/uninstall lifecycle,
+multi-API-server propagation, or an actual TALM/spoke workflow.
+
+References:
+
+- [Kubernetes ValidatingAdmissionPolicy behavior and type-check limitations](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
+- [OLM operator manifests, permissions, and native APIs](https://olm.operatorframework.io/docs/tasks/creating-operator-manifests/)

@@ -1,0 +1,201 @@
+# Runtime-managed TALM admission policies, embedded in the operator image.
+# Do not include these objects directly in the OLM bundle.
+# This release uses Placement, not PlacementRule. See docs/security/admission-policies.md.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: talm-cgu-required-privileges
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    matchPolicy: Equivalent
+    resourceRules:
+    - apiGroups:
+      - ran.openshift.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clustergroupupgrades
+      scope: Namespaced
+  variables:
+  # This release reconciles Placement. Backports must use the API used by
+  # that release (PlacementRule on older branches); do not OR the two APIs.
+  - name: canWritePlacements
+    expression: |-
+      ['create', 'update'].all(verb,
+        authorizer.group('cluster.open-cluster-management.io').resource('placements')
+          .check(verb).allowed()
+      )
+  - name: canRemovePlacements
+    expression: |-
+      ['delete', 'deletecollection'].all(verb,
+        authorizer.group('cluster.open-cluster-management.io').resource('placements')
+          .check(verb).allowed()
+      )
+  - name: canWritePlacementBindings
+    expression: |-
+      ['create', 'update'].all(verb,
+        authorizer.group('policy.open-cluster-management.io').resource('placementbindings')
+          .check(verb).allowed()
+      )
+  - name: canRemovePlacementBindings
+    expression: |-
+      ['delete', 'deletecollection'].all(verb,
+        authorizer.group('policy.open-cluster-management.io').resource('placementbindings')
+          .check(verb).allowed()
+      )
+  - name: canReadPolicies
+    expression: |-
+      ['get', 'list'].all(verb,
+        authorizer.group('policy.open-cluster-management.io').resource('policies')
+          .check(verb).allowed()
+      )
+  - name: canCreateManifestWorks
+    expression: |-
+      authorizer.group('work.open-cluster-management.io').resource('manifestworks')
+        .check('create').allowed()
+  - name: canRemoveManifestWorks
+    expression: |-
+      ['delete', 'deletecollection'].all(verb,
+        authorizer.group('work.open-cluster-management.io').resource('manifestworks')
+          .check(verb).allowed()
+      )
+  - name: canReadManifestWorkTemplates
+    expression: |-
+      authorizer.group('work.open-cluster-management.io').resource('manifestworkreplicasets')
+        .check('get').allowed()
+  - name: canWriteManagedClusterViews
+    expression: |-
+      ['create', 'update'].all(verb,
+        authorizer.group('view.open-cluster-management.io').resource('managedclusterviews')
+          .check(verb).allowed()
+      )
+  - name: canRemoveManagedClusterViews
+    expression: |-
+      ['delete', 'deletecollection'].all(verb,
+        authorizer.group('view.open-cluster-management.io').resource('managedclusterviews')
+          .check(verb).allowed()
+      )
+  - name: canCreateManagedClusterActions
+    expression: |-
+      authorizer.group('action.open-cluster-management.io').resource('managedclusteractions')
+        .check('create').allowed()
+  - name: canRemoveManagedClusterActions
+    expression: |-
+      ['delete', 'deletecollection'].all(verb,
+        authorizer.group('action.open-cluster-management.io').resource('managedclusteractions')
+          .check(verb).allowed()
+      )
+  - name: canUpdateManagedClusters
+    expression: |-
+      authorizer.group('cluster.open-cluster-management.io').resource('managedclusters')
+        .check('update').allowed()
+  - name: canReadConfigMaps
+    expression: |-
+      authorizer.group('').resource('configmaps')
+        .check('get').allowed()
+  - name: canReadPreCachingConfigs
+    expression: |-
+      authorizer.group('ran.openshift.io').resource('precachingconfigs')
+        .check('get').allowed()
+  validations:
+  - expression: |-
+      variables.canWritePlacements &&
+      variables.canRemovePlacements &&
+      variables.canWritePlacementBindings &&
+      variables.canRemovePlacementBindings &&
+      variables.canReadPolicies &&
+      variables.canCreateManifestWorks &&
+      variables.canRemoveManifestWorks &&
+      variables.canReadManifestWorkTemplates &&
+      variables.canWriteManagedClusterViews &&
+      variables.canRemoveManagedClusterViews &&
+      variables.canCreateManagedClusterActions &&
+      variables.canRemoveManagedClusterActions &&
+      variables.canUpdateManagedClusters &&
+      variables.canReadConfigMaps &&
+      variables.canReadPreCachingConfigs
+    reason: Forbidden
+    message: Creating, updating, or deleting a CGU requires all additional cluster-wide permissions checked by this policy.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: talm-cgu-required-privileges
+spec:
+  policyName: talm-cgu-required-privileges
+  validationActions:
+  - Deny
+  - Audit
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: talm-ibgu-required-privileges
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    matchPolicy: Equivalent
+    resourceRules:
+    - apiGroups:
+      - lcm.openshift.io
+      apiVersions:
+      - '*'
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - imagebasedgroupupgrades
+      scope: Namespaced
+  variables:
+  - name: canCreateManifestWorkReplicaSets
+    expression: |-
+      authorizer.group('work.open-cluster-management.io').resource('manifestworkreplicasets')
+        .check('create').allowed()
+  - name: canCreateManifestWorks
+    expression: |-
+      authorizer.group('work.open-cluster-management.io').resource('manifestworks')
+        .check('create').allowed()
+  - name: canRemoveManifestWorks
+    expression: |-
+      ['delete', 'deletecollection'].all(verb,
+        authorizer.group('work.open-cluster-management.io').resource('manifestworks')
+          .check(verb).allowed()
+      )
+  - name: canUpdateManagedClusters
+    expression: |-
+      authorizer.group('cluster.open-cluster-management.io').resource('managedclusters')
+        .check('update').allowed()
+  - name: canReadConfigMaps
+    expression: |-
+      authorizer.group('').resource('configmaps')
+        .check('get').allowed()
+  - name: canReadSecrets
+    expression: |-
+      authorizer.group('').resource('secrets')
+        .check('get').allowed()
+  validations:
+  - expression: |-
+      variables.canCreateManifestWorkReplicaSets &&
+      variables.canCreateManifestWorks &&
+      variables.canRemoveManifestWorks &&
+      variables.canUpdateManagedClusters &&
+      variables.canReadConfigMaps &&
+      variables.canReadSecrets
+    reason: Forbidden
+    message: Creating, updating, or deleting an IBGU requires all additional cluster-wide permissions checked by this policy.
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: talm-ibgu-required-privileges
+spec:
+  policyName: talm-ibgu-required-privileges
+  validationActions:
+  - Deny
+  - Audit

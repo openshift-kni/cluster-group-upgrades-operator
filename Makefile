@@ -184,7 +184,7 @@ vet: ## Run go vet against code.
 .PHONY: unittests
 unittests: pre-cache-unit-test
 	@echo "Running unittests"
-	go test -v -coverprofile=coverage.out -covermode=atomic ./controllers/...
+	go test -v -coverprofile=coverage.out -covermode=atomic ./controllers/... ./pkg/admissionpolicy/...
 	@echo "Coverage report generated: coverage.out"
 
 .PHONY: common-deps-update

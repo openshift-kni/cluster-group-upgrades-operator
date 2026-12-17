@@ -40,6 +40,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	"github.com/openshift-kni/cluster-group-upgrades-operator/controllers"
+	"github.com/openshift-kni/cluster-group-upgrades-operator/pkg/admissionpolicy"
 	ranv1alpha1 "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/api/clustergroupupgrades/v1alpha1"
 	ibguv1alpha1 "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/api/imagebasedgroupupgrades/v1alpha1"
 	ocpv1 "github.com/openshift/api/config/v1"
@@ -172,10 +173,27 @@ func main() {
 		os.Exit(1)
 	}
 
+	// Admission resources use a direct client: neither policy readiness nor
+	// revocation/drift checks may rely on the manager's informer cache.
+	policyManager, err := admissionpolicy.New(k8sClient)
+	if err != nil {
+		setupLog.Error(err, "unable to configure TALM admission policies")
+		os.Exit(1)
+	}
+	if err := mgr.Add(policyManager); err != nil {
+		setupLog.Error(err, "unable to register TALM admission policy manager")
+		os.Exit(1)
+	}
+	if err := mgr.AddReadyzCheck("admission-policies", policyManager.Ready); err != nil {
+		setupLog.Error(err, "unable to register admission policy readiness")
+		os.Exit(1)
+	}
+
 	if err = (&controllers.ClusterGroupUpgradeReconciler{
-		Client: mgr.GetClient(),
-		Log:    ctrl.Log.WithName("controllers").WithName("ClusterGroupUpgrade"),
-		Scheme: mgr.GetScheme(),
+		AdmissionCheck: policyManager.Check,
+		Client:         mgr.GetClient(),
+		Log:            ctrl.Log.WithName("controllers").WithName("ClusterGroupUpgrade"),
+		Scheme:         mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ClusterGroupUpgrade")
 		os.Exit(1)
@@ -183,16 +201,18 @@ func main() {
 	//+kubebuilder:scaffold:builder
 
 	if err = (&controllers.ManagedClusterForCguReconciler{
-		Client: mgr.GetClient(),
-		Log:    ctrl.Log.WithName("controllers").WithName("ManagedClusterForCGU"),
-		Scheme: mgr.GetScheme(),
+		AdmissionCheck: policyManager.Check,
+		Client:         mgr.GetClient(),
+		Log:            ctrl.Log.WithName("controllers").WithName("ManagedClusterForCGU"),
+		Scheme:         mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ManagedClusterForCGU")
 		os.Exit(1)
 	}
 
 	if err = (&controllers.IBGUReconciler{
-		Client: mgr.GetClient(),
+		AdmissionCheck: policyManager.Check,
+		Client:         mgr.GetClient(),
 		// APIReader is the manager's uncached client, used for the IBGU pre-flight reads
 		// so informer-cache lag cannot produce a false terminal block (CNF-30176).
 		APIReader: mgr.GetAPIReader(),
