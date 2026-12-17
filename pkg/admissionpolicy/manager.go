@@ -65,7 +65,7 @@ func New(apiClient client.Client) (*Manager, error) {
 // Creation cannot be restricted with resourceNames. Reads and updates can.
 // No permission to delete, list or watch admission policies is required.
 // +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,verbs=create
-// +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,resourceNames=talm-cgu-required-privileges;talm-ibgu-required-privileges,verbs=get;update;patch
+// +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,resourceNames=talm-cgu-required-privileges;talm-ibgu-required-privileges,verbs=get;patch;update
 // +kubebuilder:rbac:groups=apiextensions.k8s.io,resources=customresourcedefinitions,resourceNames=clustergroupupgrades.ran.openshift.io;imagebasedgroupupgrades.lcm.openshift.io,verbs=get
 
 func (m *Manager) NeedLeaderElection() bool { return true }
