@@ -17,8 +17,9 @@ Metrics TLS remains unchanged.
 The API server evaluates the requesting identity's effective RBAC permissions.
 Existing RBAC must first allow the operation on CGU/IBGU. Admission additionally
 requires **all** privileges in the applicable policy; an RBAC grant on the CR alone
-is insufficient. There is no exemption for a username, group, or the TALM
-ServiceAccount. The controller passes using its existing resource permissions.
+is insufficient. Members of the explicitly named `talm-admins` group are an
+exception and are allowed by the policy after RBAC has granted them write access
+to the TALM CRs. The controller passes using its existing resource permissions.
 
 Both policies apply to CREATE, UPDATE (including PATCH), and DELETE of the main
 CR in every namespace, with `failurePolicy: Fail` and binding actions `Deny, Audit`.
@@ -55,6 +56,50 @@ checked permission. It does not make arbitrary manifests or images safe, validat
 who supplied referenced inputs, or authorize existing CRs retrospectively.
 Do not grant broad cluster permissions to a tenant or GitOps identity merely to
 make admission succeed. Review legitimate callers before rollout.
+
+## Configuring the talm-admins group
+
+The VAPs recognize the exact group name `talm-admins`. Kubernetes does not create
+or manage group membership; the group must be defined and protected by the
+cluster's configured identity provider. The group name is supplied by the
+authenticated request in `request.userInfo.groups`.
+
+An administrator must also grant the group write access to CGU and IBGU resources.
+For example, the following optional RBAC manifest grants the group access to the
+two TALM CRs:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: talm-admin
+rules:
+- apiGroups: [ran.openshift.io]
+  resources: [clustergroupupgrades]
+  verbs: [create, get, list, watch, update, patch, delete]
+- apiGroups: [lcm.openshift.io]
+  resources: [imagebasedgroupupgrades]
+  verbs: [create, get, list, watch, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: talm-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: talm-admin
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: talm-admins
+```
+
+This RBAC manifest is intentionally optional and must be reviewed and applied by
+the cluster administrator. The operator does not create the group or install this
+binding automatically. Anyone who can add identities to `talm-admins` can bypass
+the additional permission checks, so group membership must be restricted to
+trusted administrators.
 
 ## Requirements and lifecycle
 

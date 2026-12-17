@@ -104,6 +104,8 @@ spec:
         .check('get').allowed()
   validations:
   - expression: |-
+      request.userInfo.groups.exists(group, group == 'talm-admins') ||
+      (
       variables.canWritePlacements &&
       variables.canRemovePlacements &&
       variables.canWritePlacementBindings &&
@@ -119,6 +121,7 @@ spec:
       variables.canUpdateManagedClusters &&
       variables.canReadConfigMaps &&
       variables.canReadPreCachingConfigs
+      )
     reason: Forbidden
     message: Creating, updating, or deleting a CGU requires all additional cluster-wide permissions checked by this policy.
 ---
@@ -181,12 +184,15 @@ spec:
         .check('get').allowed()
   validations:
   - expression: |-
+      request.userInfo.groups.exists(group, group == 'talm-admins') ||
+      (
       variables.canCreateManifestWorkReplicaSets &&
       variables.canCreateManifestWorks &&
       variables.canRemoveManifestWorks &&
       variables.canUpdateManagedClusters &&
       variables.canReadConfigMaps &&
       variables.canReadSecrets
+      )
     reason: Forbidden
     message: Creating, updating, or deleting an IBGU requires all additional cluster-wide permissions checked by this policy.
 ---

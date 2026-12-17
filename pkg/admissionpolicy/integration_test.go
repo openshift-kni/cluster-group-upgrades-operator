@@ -210,7 +210,12 @@ func TestAdmissionIntegration(t *testing.T) {
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "cr-writer"},
 		Subjects: []rbacv1.Subject{{Kind: "User", APIGroup: rbacv1.GroupName, Name: "user1"}},
 	})
+	create(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: "talm-admins", Namespace: "vap-test"},
+		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "cr-writer"},
+		Subjects: []rbacv1.Subject{{Kind: "Group", APIGroup: rbacv1.GroupName, Name: "talm-admins"}},
+	})
 	user := newCaller("user1", "system:authenticated")
+	groupAdmin := newCaller("group-admin", "system:authenticated", "talm-admins")
 	for i, typ := range types {
 		kind := []string{"cgu", "ibgu"}[i]
 		policy := "talm-" + kind + "-required-privileges"
@@ -224,7 +229,7 @@ func TestAdmissionIntegration(t *testing.T) {
 			name   string
 			c      client.Client
 			denied bool
-		}{{"user1", user, true}, {"administrator", admin, false}, {"operator", operator, false}} {
+		}{{"user1", user, true}, {"talm-admins member", groupAdmin, false}, {"administrator", admin, false}, {"operator", operator, false}} {
 			// Wait for RBAC and VAP propagation using the same dry-run CREATE.
 			probe := fixture.DeepCopy()
 			probe.SetResourceVersion("")
