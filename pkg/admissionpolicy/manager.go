@@ -27,6 +27,8 @@ import (
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
@@ -163,11 +165,26 @@ func (m *Manager) ensureObject(ctx context.Context, desired client.Object) error
 	}
 	applyObject := desired.DeepCopyObject().(client.Object)
 	applyObject.SetOwnerReferences([]metav1.OwnerReference{owner})
+	applyConfig, err := applyConfiguration(applyObject)
+	if err != nil {
+		return err
+	}
 	// Server-side apply adopts the named object and claims only the fields in
 	// the desired configuration. ForceOwnership makes the operator authoritative
 	// for those fields while preserving fields managed by other actors.
-	return m.client.Patch(ctx, applyObject, client.Apply,
+	return m.client.Apply(ctx, applyConfig,
 		client.FieldOwner(fieldManager), client.ForceOwnership)
+}
+
+func applyConfiguration(object client.Object) (runtime.ApplyConfiguration, error) {
+	data, err := runtime.DefaultUnstructuredConverter.ToUnstructured(object)
+	if err != nil {
+		return nil, err
+	}
+	gvk := object.GetObjectKind().GroupVersionKind()
+	data["apiVersion"] = gvk.GroupVersion().String()
+	data["kind"] = gvk.Kind
+	return client.ApplyConfigurationFromUnstructured(&unstructured.Unstructured{Object: data}), nil
 }
 
 func (m *Manager) ownerReference(ctx context.Context, desired client.Object) (metav1.OwnerReference, error) {
