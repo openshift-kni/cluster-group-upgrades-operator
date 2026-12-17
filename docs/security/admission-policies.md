@@ -178,6 +178,11 @@ enforced; review compatibility explicitly. Changing fields managed by TALM
 manually is temporary: the active operator restores them on its next
 reconciliation.
 
+The owner is the cluster-scoped CRD itself (`clustergroupupgrades.ran.openshift.io`
+or `imagebasedgroupupgrades.lcm.openshift.io`), not an individual CGU or IBGU
+object. This keeps the global admission policy lifecycle independent of any
+single namespaced custom resource.
+
 Because CRD deletion can remove the associated policy and binding, treat CRD
 deletion as part of the TALM uninstall procedure and verify the resulting
 admission state. If TALM is removed while the CRDs are retained, the policies
