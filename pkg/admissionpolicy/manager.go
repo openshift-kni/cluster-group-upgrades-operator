@@ -90,9 +90,29 @@ func spec(object client.Object) any {
 	switch value := object.(type) {
 	case *admissionv1.ValidatingAdmissionPolicy:
 		normalizePolicy(value)
-		return value.Spec
+		// These are the fields present in the embedded policy configuration.
+		// Other spec fields are intentionally left to other field managers.
+		return struct {
+			FailurePolicy    *admissionv1.FailurePolicyType
+			MatchConstraints *admissionv1.MatchResources
+			Variables        []admissionv1.Variable
+			Validations      []admissionv1.Validation
+		}{
+			FailurePolicy:    value.Spec.FailurePolicy,
+			MatchConstraints: value.Spec.MatchConstraints,
+			Variables:        value.Spec.Variables,
+			Validations:      value.Spec.Validations,
+		}
 	case *admissionv1.ValidatingAdmissionPolicyBinding:
-		return value.Spec
+		// matchResources is deliberately omitted from the embedded binding and
+		// may be managed by another component. Do not treat it as TALM drift.
+		return struct {
+			PolicyName        string
+			ValidationActions []admissionv1.ValidationAction
+		}{
+			PolicyName:        value.Spec.PolicyName,
+			ValidationActions: value.Spec.ValidationActions,
+		}
 	default:
 		panic("unexpected admission object")
 	}

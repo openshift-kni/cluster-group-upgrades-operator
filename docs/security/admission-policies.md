@@ -145,6 +145,9 @@ rules, validation expressions, failure policy, and validation actions, are
 authoritative and may be replaced during reconciliation. Unmanaged metadata and
 other fields are preserved where the API's field ownership permits it.
 
+Readiness checks compare only the fields declared in the embedded configuration,
+so fields owned by another manager do not permanently block reconciliation.
+
 An existing VAP or binding with a different name is not adopted and can remain
 active independently. If it matches CGU or IBGU requests, both policies are
 evaluated and every applicable `Deny` validation must pass.

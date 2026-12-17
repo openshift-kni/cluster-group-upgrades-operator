@@ -157,6 +157,35 @@ func TestExistingObjectsAreAdoptedWithServerSideApply(t *testing.T) {
 	}
 }
 
+func TestExternallyManagedBindingFieldsDoNotBlockReadiness(t *testing.T) {
+	m, c := readyManager(t)
+	ctx := context.Background()
+	b := &admissionv1.ValidatingAdmissionPolicyBinding{}
+	key := client.ObjectKey{Name: "talm-cgu-required-privileges"}
+	if err := c.Get(ctx, key, b); err != nil {
+		t.Fatal(err)
+	}
+	b.Spec.MatchResources = &admissionv1.MatchResources{
+		NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"managed": "externally"}},
+	}
+	if err := c.Update(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Check(ctx); err != nil {
+		t.Fatalf("externally managed binding field caused readiness failure: %v", err)
+	}
+	if err := m.ensure(ctx); err != nil {
+		t.Fatal(err)
+	}
+	actual := &admissionv1.ValidatingAdmissionPolicyBinding{}
+	if err := c.Get(ctx, key, actual); err != nil {
+		t.Fatal(err)
+	}
+	if actual.Spec.MatchResources == nil || actual.Spec.MatchResources.NamespaceSelector == nil {
+		t.Fatal("server-side apply removed the externally managed binding field")
+	}
+}
+
 func TestWarningsStaleStatusAndDriftBlock(t *testing.T) {
 	ctx := context.Background()
 	for _, scenario := range []string{"warnings", "stale", "pending", "drift"} {
@@ -174,7 +203,8 @@ func TestWarningsStaleStatusAndDriftBlock(t *testing.T) {
 			case "pending":
 				p.Status.TypeChecking = nil
 			case "drift":
-				p.Spec.MatchConditions = []admissionv1.MatchCondition{{Name: "bypass", Expression: "false"}}
+				failurePolicy := admissionv1.Ignore
+				p.Spec.FailurePolicy = &failurePolicy
 				if err := c.Update(ctx, p); err != nil {
 					t.Fatal(err)
 				}
