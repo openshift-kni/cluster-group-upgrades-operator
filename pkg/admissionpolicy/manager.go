@@ -23,8 +23,10 @@ import (
 	"time"
 
 	admissionv1 "k8s.io/api/admissionregistration/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
@@ -36,9 +38,14 @@ const (
 
 const fieldManager = "cluster-group-upgrades-operator"
 
+const (
+	cguCRDName  = "clustergroupupgrades.ran.openshift.io"
+	ibguCRDName = "imagebasedgroupupgrades.lcm.openshift.io"
+)
+
 // Manager is a leader-elected runnable using an uncached client. It manages
-// only the fields declared in its server-side apply configurations and retains
-// the admission objects when the operator stops.
+// only the fields declared in its server-side apply configurations. Admission
+// objects remain when the operator stops and are owned by their TALM CRD.
 type Manager struct {
 	client  client.Client
 	desired []client.Object
@@ -57,6 +64,7 @@ func New(apiClient client.Client) (*Manager, error) {
 // No permission to delete, list or watch admission policies is required.
 // +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,verbs=create
 // +kubebuilder:rbac:groups=admissionregistration.k8s.io,resources=validatingadmissionpolicies;validatingadmissionpolicybindings,resourceNames=talm-cgu-required-privileges;talm-ibgu-required-privileges,verbs=get;update;patch
+// +kubebuilder:rbac:groups=apiextensions.k8s.io,resources=customresourcedefinitions,resourceNames=clustergroupupgrades.ran.openshift.io;imagebasedgroupupgrades.lcm.openshift.io,verbs=get
 
 func (m *Manager) NeedLeaderElection() bool { return true }
 
@@ -129,12 +137,39 @@ func (m *Manager) ensureObject(ctx context.Context, desired client.Object) error
 	if err == nil && !actual.GetDeletionTimestamp().IsZero() {
 		return fmt.Errorf("admission object %s (%T) is being deleted", desired.GetName(), desired)
 	}
+	owner, err := m.ownerReference(ctx, desired)
+	if err != nil {
+		return err
+	}
+	applyObject := desired.DeepCopyObject().(client.Object)
+	applyObject.SetOwnerReferences([]metav1.OwnerReference{owner})
 	// Server-side apply adopts the named object and claims only the fields in
 	// the desired configuration. ForceOwnership makes the operator authoritative
 	// for those fields while preserving fields managed by other actors.
-	return m.client.Patch(ctx, desired.DeepCopyObject().(client.Object), client.Apply,
+	return m.client.Patch(ctx, applyObject, client.Apply,
 		client.FieldOwner(fieldManager), client.ForceOwnership)
 }
+
+func (m *Manager) ownerReference(ctx context.Context, desired client.Object) (metav1.OwnerReference, error) {
+	crdName := cguCRDName
+	if desired.GetName() == "talm-ibgu-required-privileges" {
+		crdName = ibguCRDName
+	}
+	crd := &apiextensionsv1.CustomResourceDefinition{}
+	if err := m.client.Get(ctx, client.ObjectKey{Name: crdName}, crd); err != nil {
+		return metav1.OwnerReference{}, fmt.Errorf("cannot resolve owner CRD %s: %w", crdName, err)
+	}
+	return metav1.OwnerReference{
+		APIVersion:         "apiextensions.k8s.io/v1",
+		Kind:               "CustomResourceDefinition",
+		Name:               crd.Name,
+		UID:                crd.UID,
+		BlockOwnerDeletion: boolPtr(false),
+		Controller:         boolPtr(false),
+	}, nil
+}
+
+func boolPtr(value bool) *bool { return &value }
 
 // Check gates every business reconcile and readiness through uncached reads.
 // This verifies persisted configuration, NOT instantaneous propagation to all

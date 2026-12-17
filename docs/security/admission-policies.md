@@ -170,16 +170,18 @@ evaluated and every applicable `Deny` validation must pass.
 5. Restore intended access only after those checks. An OLM upgrade/rollback must
    be tested in a disposable OpenShift cluster before release.
 
-Policies and bindings are intentionally retained when the operator stops or is
-uninstalled; they have no owner reference. Admission continues without the
-operator pod. A rollback can leave the newer policy profile enforced. Review
-compatibility explicitly. Changing fields managed by TALM manually is temporary:
-the active operator restores them on its next reconciliation.
+Policies and bindings are intentionally retained when the operator stops. They
+have an owner reference to the corresponding TALM CRD, so deleting the CRD can
+also garbage-collect its policy and binding. Removing only the operator pod does
+not remove admission enforcement. A rollback can leave the newer policy profile
+enforced; review compatibility explicitly. Changing fields managed by TALM
+manually is temporary: the active operator restores them on its next
+reconciliation.
 
-If TALM is fully removed and these policies should also be removed, an
-administrator must verify ownership and delete the two bindings and policies
-explicitly. The operator does not automatically weaken admission during shutdown
-or uninstall.
+Because CRD deletion can remove the associated policy and binding, treat CRD
+deletion as part of the TALM uninstall procedure and verify the resulting
+admission state. If TALM is removed while the CRDs are retained, the policies
+remain active and must be deleted explicitly if they are no longer wanted.
 
 ## Local verification
 

@@ -22,8 +22,10 @@ import (
 	"testing"
 
 	admissionv1 "k8s.io/api/admissionregistration/v1"
+	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -34,7 +36,15 @@ func newTestManager(t *testing.T) (*Manager, client.Client) {
 	if err := admissionv1.AddToScheme(scheme); err != nil {
 		t.Fatal(err)
 	}
+	if err := apiextensionsv1.AddToScheme(scheme); err != nil {
+		t.Fatal(err)
+	}
+	crds := []client.Object{
+		&apiextensionsv1.CustomResourceDefinition{ObjectMeta: metav1.ObjectMeta{Name: cguCRDName, UID: types.UID("cgu-crd")}},
+		&apiextensionsv1.CustomResourceDefinition{ObjectMeta: metav1.ObjectMeta{Name: ibguCRDName, UID: types.UID("ibgu-crd")}},
+	}
 	c := fake.NewClientBuilder().WithScheme(scheme).
+		WithObjects(crds...).
 		WithStatusSubresource(&admissionv1.ValidatingAdmissionPolicy{}).
 		WithReturnManagedFields().Build()
 	m, err := New(c)
@@ -88,6 +98,16 @@ func TestBootstrapAndRepair(t *testing.T) {
 	key := client.ObjectKey{Name: "talm-cgu-required-privileges"}
 	if err := c.Get(ctx, key, b); err != nil {
 		t.Fatal(err)
+	}
+	if len(b.OwnerReferences) != 1 || b.OwnerReferences[0].Name != cguCRDName {
+		t.Fatalf("binding owner reference = %#v, want %s", b.OwnerReferences, cguCRDName)
+	}
+	p := &admissionv1.ValidatingAdmissionPolicy{}
+	if err := c.Get(ctx, key, p); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.OwnerReferences) != 1 || p.OwnerReferences[0].Name != cguCRDName {
+		t.Fatalf("policy owner reference = %#v, want %s", p.OwnerReferences, cguCRDName)
 	}
 	b.Spec.PolicyName = "different-policy"
 	if err := c.Update(ctx, b); err != nil {
