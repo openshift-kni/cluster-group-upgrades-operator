@@ -12,10 +12,11 @@ webhooks work.
 
 ## When it runs
 
-The webhooks only exist when TALM is installed by OLM, which registers them and
-provides their serving certificate. `make kuttl-test` runs this test when a TALM
-ClusterServiceVersion exists, so it always runs in CI and fails there if the
-webhooks are missing. It is skipped on kind or with `make deploy`.
+`make kuttl-test` runs this test when the
+`cgu-required-privileges.talm.openshift.io` webhook is registered or a TALM
+ClusterServiceVersion exists. In CI TALM is installed by OLM, so the test always
+runs there and fails if the webhooks are missing. It is skipped on kind or with
+`make deploy`, where no webhook is deployed.
 
 ## Identities
 
