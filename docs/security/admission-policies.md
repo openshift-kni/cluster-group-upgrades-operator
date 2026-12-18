@@ -147,22 +147,34 @@ so group membership must be restricted to trusted administrators.
   further changes by users without the required permissions are denied.
   Review existing CGUs and IBGUs after upgrading.
 
-## Existing policies and server-side apply
+## Existing policies and bindings
 
-The operator manages the two fixed global policy names and their bindings through
-Server-Side Apply with field manager `cluster-group-upgrades-operator` and forced
-ownership of the fields declared in its embedded configuration. If an object with
-the same name already exists, TALM adopts the fields it declares and preserves
-fields managed by other actors. It does not require an ownership label.
+The operator manages the two fixed global policy names and their bindings. It
+does not require an ownership label.
+
+If a policy with the same name already exists, TALM replaces its whole spec with
+the one embedded in the installed release, including match rules, match
+conditions, variables, validation expressions and failure policy. Nothing from
+an earlier profile or from another manager is kept in the spec. The policy is
+updated in place, so admission is never left without it; labels and
+annotations are preserved.
+
+Bindings are written with Server-Side Apply, with field manager
+`cluster-group-upgrades-operator` and forced ownership of the fields declared in
+the embedded configuration. Other fields, such as a `matchResources` managed by
+another component, are preserved.
 
 Administrators must compare an existing policy and binding with the embedded
-configuration before installation. Fields managed by TALM, including the match
-rules, validation expressions, failure policy, and validation actions, are
-authoritative and may be replaced during reconciliation. Unmanaged metadata and
-other fields are preserved where the API's field ownership permits it.
+configuration before installation, because TALM replaces them during
+reconciliation.
 
 Readiness checks compare only the fields declared in the embedded configuration,
-so fields owned by another manager do not permanently block reconciliation.
+so binding fields owned by another manager do not block reconciliation.
+
+Only the leader writes the policies, so only the leader's readiness depends on
+them. A replica that is not the leader reports ready; otherwise, during a
+rolling update the previous pod would keep the lease and the new pod would never
+become ready. CGU and IBGU reconciliation stays gated until the policies match.
 
 An existing VAP or binding with a different name is not adopted and can remain
 active independently. If it matches CGU or IBGU requests, both policies are
