@@ -1,0 +1,27 @@
+# TALM restores its own policies: the admin-group exceptions are back and a
+# talm-cgu-admins member can create a CGU again.
+# kuttl does not run assert commands from the test directory, so the probe CGU
+# is inlined instead of read from cgu.yaml.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 60
+commands:
+  - script: |
+      set -eu
+      for kind in cgu ibgu; do
+        oc get validatingadmissionpolicy "talm-${kind}-required-privileges" \
+          -o jsonpath='{.spec.validations[0].expression}' | grep -q "talm-${kind}-admins"
+      done
+      oc create -n talm-vap-tenant --dry-run=server \
+        --as=cgu-admin --as-group=talm-cgu-admins --as-group=system:authenticated -f - <<'CGU'
+      apiVersion: ran.openshift.io/v1alpha1
+      kind: ClusterGroupUpgrade
+      metadata:
+        name: vap-probe
+      spec:
+        enable: false
+        clusters: []
+        managedPolicies: []
+        remediationStrategy:
+          maxConcurrency: 1
+      CGU
