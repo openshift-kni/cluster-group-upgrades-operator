@@ -86,14 +86,3 @@ ready only after its webhook server has started.
 
 When TALM runs without the OLM-mounted certificate (`make run`, `make deploy`),
 the webhook server is not started and no ValidatingWebhookConfiguration exists.
-
-## Local verification
-
-`pkg/admissionwebhook/integration_test.go` starts local etcd and kube-apiserver
-binaries, serves the webhook with the generated RBAC and webhook configuration,
-and checks create, update, patch, and delete for every caller type:
-
-```console
-TALM_WEBHOOK_ENVTEST=1 KUBEBUILDER_ASSETS=<dir with etcd and kube-apiserver> \
-  go test ./pkg/admissionwebhook/ -run TestWebhookIntegration -v
-```
