@@ -147,3 +147,29 @@ ready only after its webhook server has started.
 
 When TALM runs without the OLM-mounted certificate (`make run`, `make deploy`),
 the webhook server is not started and no ValidatingWebhookConfiguration exists.
+
+## Upgrading
+
+When upgrading to a TALM version with these webhooks:
+
+1. If CGUs or IBGUs are written by identities that do not hold the checked
+   permissions, create the admin groups and their RBAC first. See
+   [Configuring the TALM admin groups](#configuring-the-talm-admin-groups).
+2. After the upgrade, review the existing CGUs and IBGUs, especially in
+   namespaces where tenants have `edit` or `admin` access. The webhooks do not
+   check objects that already exist.
+
+### Verifying the webhooks
+
+After installing or upgrading TALM, you can check that admission is enforced
+without creating objects, using server-side dry-run and impersonation:
+
+```bash
+oc create -f cgu.yaml -n <namespace> --dry-run=server --as=<user>
+```
+
+A user that can only write CGUs is denied by the
+`cgu-required-privileges.talm.openshift.io` webhook
+(`ibgu-required-privileges.talm.openshift.io` for IBGUs). Members of the
+corresponding admin group, cluster administrators and the TALM service account
+are allowed. `oc auth can-i` only checks RBAC, not admission.

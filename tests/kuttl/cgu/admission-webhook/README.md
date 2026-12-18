@@ -1,9 +1,11 @@
 # Admission webhook kuttl test
 
 This test checks the validating admission webhooks that TALM uses to protect
-ClusterGroupUpgrade (CGU) and ImageBasedGroupUpgrade (IBGU) objects. It runs on
-a real OpenShift cluster with TALM installed by OLM, so it uses the webhook
-configuration, certificates and RBAC that a customer gets.
+ClusterGroupUpgrade (CGU) and ImageBasedGroupUpgrade (IBGU) objects. It runs
+against a live cluster with TALM installed by OLM, which registers the webhooks
+and their serving certificate, so it checks the real webhook configuration and
+the cluster's RBAC. `pkg/admissionwebhook/integration_test.go` covers the full
+matrix against a local API server.
 
 See [TALM admission webhook](../../../../docs/admission-webhook.md) for how the
 webhooks work.
