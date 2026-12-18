@@ -41,18 +41,10 @@ The IBGU policy checks these cluster-wide permissions:
 - ManagedCluster: update.
 - ConfigMap and Secret: get.
 
-The exact API groups, verbs, variables, and final AND expressions are reviewable
-in the embedded YAML. BackupContent is deliberately not required by this profile.
-This branch uses Placement. Backporting requires reviewing the target release's
-APIs and using PlacementRule when that release uses it; OCP version alone does not
-select the profile. Missing resources do not cause the checks to be skipped.
-
-This is a coarse privilege prerequisite, not authorization against each selected
-managed cluster. It applies even when an individual operation does not use every
-checked permission. It does not make arbitrary manifests or images safe, validate
-who supplied referenced inputs, or authorize existing CRs retrospectively.
-Do not grant broad cluster permissions to a tenant or GitOps identity merely to
-make admission succeed. Review legitimate callers before rollout.
+The policies check these permissions cluster-wide and always require all of
+them, even if a CGU or IBGU does not use every feature. If a legitimate user or
+GitOps identity is denied, add it to the corresponding admin group instead of
+granting it these cluster-wide permissions.
 
 ### Exceptions
 
