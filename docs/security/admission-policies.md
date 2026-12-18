@@ -214,42 +214,7 @@ deletion as part of the TALM uninstall procedure and verify the resulting
 admission state. If TALM is removed while the CRDs are retained, the policies
 remain active and must be deleted explicitly if they are no longer wanted.
 
-## Local verification
-
-Unit tests cover bootstrap, existing-object adoption, legacy KCS profile
-replacement, drift repair, missing bindings, stale/warning status, API failures,
-and reconciliation gates:
-
-```bash
-go test -mod=vendor ./pkg/admissionpolicy/... ./controllers/...
-```
-
-An opt-in integration test starts temporary etcd and kube-apiserver binaries on
-loopback. It never reads kubeconfig or connects to an existing cluster. Supply
-compatible envtest binaries (tested with Kubernetes 1.34.1):
-
-```bash
-TALM_VAP_ENVTEST=1 \
-KUBEBUILDER_ASSETS=/path/to/envtest/binaries \
-  go test -mod=vendor -v ./pkg/admissionpolicy/... \
-    -run TestAdmissionIntegration -count=1
-```
-
-The test uses the generated manager ClusterRole to install the policies and
-checks real API-server CEL admission for CREATE, UPDATE, PATCH, and DELETE of
-both CRs: CR-only user denied, the corresponding type-specific group admin
-allowed, the opposite group admin denied, and administrator and operator allowed;
-reads remain allowed. The local control plane has no kube-controller-manager, so the test
-supplies its asynchronous type-check status. Admission compilation, RBAC, and
-request evaluation are real. This does not test OLM upgrade/uninstall lifecycle,
-multi-API-server propagation, or an actual TALM/spoke workflow.
-
-The integration test first installs the older standalone KCS profile under the
-same policy and binding names, with the admin-group branch omitted. The manager
-then replaces those objects with its embedded configuration before the admission
-cases above run.
-
-References:
+## References
 
 - [Kubernetes ValidatingAdmissionPolicy behavior and type-check limitations](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/)
 - [OLM operator manifests, permissions, and native APIs](https://olm.operatorframework.io/docs/tasks/creating-operator-manifests/)
