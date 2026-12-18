@@ -141,35 +141,20 @@ so group membership must be restricted to trusted administrators.
 
 ## Requirements and lifecycle
 
-The implementation requires the stable `admissionregistration.k8s.io/v1` VAP API
-(Kubernetes 1.30+, available in OCP 4.17+). The CSV declares the two required
-native APIs so OLM can verify that the cluster provides them. The release bundle
-generation process sets `minKubeVersion`. The operator must run with its generated
-RBAC.
-
-A leader-elected manager reconciles the embedded objects every ten seconds using
-an uncached client. It waits for policy type-check status without warnings before
-creating the corresponding binding. It repairs spec drift and missing objects.
-
-Readiness and each CGU and IBGU reconciliation verify all four persisted objects
-with uncached reads. The automatic ManagedCluster-to-CGU controller is not gated:
-it only creates the ZTP CGU as TALM, and that CGU is not acted on until the CGU
-reconciliation passes the check. Missing objects, spec
-drift, stale type-check status, or API errors block those
-reconciliations. A request already in flight is not cancelled by a later change.
-
-These checks **do not prove that every API server has observed the bindings**.
-Admission configuration propagates asynchronously. Type-check status is also not
-an enforcement test, and Kubernetes has limitations when type-checking wildcard
-and CRD matches. Verify real requests during rollout. An object admitted before
-activation, or during a gap, can still be processed after the policies are ready;
-this implementation does not record trustworthy admission provenance.
-
-The operator has `create` on the two admission kinds and `get/update/patch` restricted
-to the two TALM names. Kubernetes RBAC cannot restrict `create` by resource name.
-These are sensitive cluster permissions; they belong only to the operator's
-installation role. The operator does not need list, watch, delete, or permission
-to read user RoleBindings for this implementation.
+- Requires OCP 4.17 or later (Kubernetes 1.30+), where the
+  `admissionregistration.k8s.io/v1` ValidatingAdmissionPolicy API is available.
+- TALM creates the two policies and their bindings at startup and reconciles
+  them every ten seconds. If one is deleted or modified, TALM restores it.
+- TALM does not process CGUs or IBGUs until both policies and bindings exist and
+  the API server has type-checked the policies.
+- TALM needs `create` on ValidatingAdmissionPolicies and their bindings (RBAC
+  cannot restrict `create` by name) and `get`, `update`, and `patch` only on the
+  two TALM objects.
+- The policies check who sends each create, update, or delete request, not the
+  existing objects. A CGU or IBGU created before the policies were active is
+  still processed by TALM, and TALM's own updates to it are allowed. Only
+  further changes by users without the required permissions are denied.
+  Review existing CGUs and IBGUs after upgrading.
 
 ## Existing policies and server-side apply
 
