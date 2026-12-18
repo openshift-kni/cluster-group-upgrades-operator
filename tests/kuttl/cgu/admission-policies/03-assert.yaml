@@ -1,0 +1,16 @@
+# TALM recreates them and enforcement is active again for both CR types.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 60
+commands:
+  - script: |
+      set -eu
+      oc get validatingadmissionpolicybinding talm-cgu-required-privileges
+      oc get validatingadmissionpolicy talm-ibgu-required-privileges
+      for kind in cgu ibgu; do
+        if out=$(oc create -f "${kind}.yaml" -n talm-vap-tenant --dry-run=server --as=tenant1 2>&1); then
+          echo "tenant1 was allowed to create a ${kind}"
+          exit 1
+        fi
+        echo "${out}" | grep -q "ValidatingAdmissionPolicy 'talm-${kind}-required-privileges'"
+      done

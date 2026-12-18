@@ -1,0 +1,14 @@
+# TALM restores its own policies: the admin-group exceptions are back and a
+# talm-cgu-admins member can create a CGU again.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 60
+commands:
+  - script: |
+      set -eu
+      for kind in cgu ibgu; do
+        oc get validatingadmissionpolicy "talm-${kind}-required-privileges" \
+          -o jsonpath='{.spec.validations[0].expression}' | grep -q "talm-${kind}-admins"
+      done
+      oc create -f cgu.yaml -n talm-vap-tenant --dry-run=server \
+        --as=cgu-admin --as-group=talm-cgu-admins --as-group=system:authenticated
