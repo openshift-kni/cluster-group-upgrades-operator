@@ -182,9 +182,32 @@ When upgrading to a TALM version with these policies:
 If the standalone policies from the KCS article are installed, TALM replaces
 them with its own version. No action is needed.
 
-Uninstalling TALM through OLM does not delete the CRDs, so the policies and
-bindings remain. They are deleted automatically only if the CGU and IBGU CRDs
-are deleted. To remove them while keeping the CRDs:
+### Verifying the policies
+
+After installing or upgrading TALM, you can check that admission is enforced
+without creating objects, using server-side dry-run and impersonation:
+
+```bash
+oc create -f cgu.yaml -n <namespace> --dry-run=server --as=<user>
+```
+
+A user that can only write CGUs is denied by `talm-cgu-required-privileges`
+(`talm-ibgu-required-privileges` for IBGUs). Members of the corresponding
+admin group, cluster administrators and the TALM service account are allowed.
+`oc auth can-i` only checks RBAC, not admission.
+
+### Policy cleanup
+
+The policies and bindings stay in place when the operator stops or is
+uninstalled, so enforcement does not depend on the operator running.
+
+Each policy and binding has an owner reference to its CRD
+(`clustergroupupgrades.ran.openshift.io` or
+`imagebasedgroupupgrades.lcm.openshift.io`), not to an individual CGU or IBGU.
+Deleting a CRD garbage-collects its policy and binding.
+
+Uninstalling TALM through OLM keeps the CRDs, so the policies and bindings
+remain. To remove them while keeping the CRDs:
 
 ```bash
 oc delete validatingadmissionpolicybinding talm-cgu-required-privileges talm-ibgu-required-privileges

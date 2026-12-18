@@ -2,8 +2,10 @@
 
 This test checks the ValidatingAdmissionPolicies (VAPs) that TALM installs to
 protect ClusterGroupUpgrade (CGU) and ImageBasedGroupUpgrade (IBGU) objects. It
-runs on a real OpenShift cluster with TALM installed by OLM, so it uses the
-policies, bindings and RBAC that a customer gets.
+runs against a live cluster with TALM deployed, so it checks the policies and
+bindings that TALM creates and the cluster's real RBAC.
+`pkg/admissionpolicy/integration_test.go` covers the full matrix against a local
+API server.
 
 See [TALM admission policies](../../../../docs/security/admission-policies.md)
 for how the policies work.
