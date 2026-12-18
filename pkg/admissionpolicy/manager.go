@@ -93,20 +93,24 @@ func spec(object client.Object) any {
 	switch value := object.(type) {
 	case *admissionv1.ValidatingAdmissionPolicy:
 		normalizePolicy(value)
-		// These are the fields present in the embedded policy configuration.
-		// Other spec fields are intentionally left to other field managers.
+		// Compare every policy spec field: the policy is replaced as a whole,
+		// so drift in any of them must be detected.
 		return struct {
 			FailurePolicy    *admissionv1.FailurePolicyType
 			MatchConstraints *admissionv1.MatchResources
 			MatchConditions  []admissionv1.MatchCondition
 			Variables        []admissionv1.Variable
 			Validations      []admissionv1.Validation
+			ParamKind        *admissionv1.ParamKind
+			AuditAnnotations []admissionv1.AuditAnnotation
 		}{
 			FailurePolicy:    value.Spec.FailurePolicy,
 			MatchConstraints: value.Spec.MatchConstraints,
 			MatchConditions:  value.Spec.MatchConditions,
 			Variables:        value.Spec.Variables,
 			Validations:      value.Spec.Validations,
+			ParamKind:        value.Spec.ParamKind,
+			AuditAnnotations: value.Spec.AuditAnnotations,
 		}
 	case *admissionv1.ValidatingAdmissionPolicyBinding:
 		// matchResources is deliberately omitted from the embedded binding and
