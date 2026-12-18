@@ -1,0 +1,23 @@
+# CVE scenario: a namespace tenant with CGU write RBAC cannot create a CGU.
+# Members of talm-cgu-admins can.
+apiVersion: kuttl.dev/v1beta1
+kind: TestStep
+commands:
+  - script: |
+      set -u
+      denied() {
+        webhook=$1
+        shift
+        if out=$("$@" 2>&1); then
+          echo "expected ${webhook} to deny: $*"
+          exit 1
+        fi
+        echo "${out}" | grep -q "admission webhook \"${webhook}\" denied the request" || {
+          echo "unexpected error for $*: ${out}"
+          exit 1
+        }
+      }
+      denied cgu-required-privileges.talm.openshift.io \
+        oc create -f cgu.yaml -n talm-admission-tenant --dry-run=server --as=tenant1
+      oc create -f cgu.yaml -n talm-admission-tenant --dry-run=server \
+        --as=cgu-admin --as-group=talm-cgu-admins --as-group=system:authenticated || exit 1

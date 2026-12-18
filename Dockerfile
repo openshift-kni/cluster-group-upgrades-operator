@@ -25,6 +25,7 @@ COPY vendor/ vendor/
 COPY main.go main.go
 COPY api/ api/
 COPY controllers/ controllers/
+COPY pkg/admissionwebhook/ pkg/admissionwebhook/
 
 # Fips is not required or supported on releases this old
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=${GOARCH} GO111MODULE=on go build -mod=vendor -a -o manager main.go

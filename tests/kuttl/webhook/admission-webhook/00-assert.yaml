@@ -1,0 +1,11 @@
+# RBAC allows tenant1 to write CGUs, so any later denial comes from the
+# admission webhook. OLM has registered the TALM webhook.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 60
+commands:
+  - script: |
+      set -eu
+      oc auth can-i create clustergroupupgrades.ran.openshift.io -n talm-admission-tenant --as=tenant1
+      oc get validatingwebhookconfigurations -o jsonpath='{.items[*].webhooks[*].name}' |
+        grep -qw cgu-required-privileges.talm.openshift.io
