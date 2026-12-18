@@ -24,6 +24,7 @@ COPY vendor/ vendor/
 # Copy the go source
 COPY main.go main.go
 COPY pkg/api/ pkg/api/
+COPY pkg/admissionpolicy/ pkg/admissionpolicy/
 COPY controllers/ controllers/
 
 # For Konflux, compile with FIPS enabled

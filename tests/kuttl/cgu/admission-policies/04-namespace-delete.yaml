@@ -1,0 +1,17 @@
+# Create a CGU in the tenant namespace, wait for TALM to add its cleanup
+# finalizer, and delete the namespace. The namespace controller deletes the CGU,
+# which the policies allow, and TALM removes the finalizer.
+apiVersion: kuttl.dev/v1beta1
+kind: TestStep
+commands:
+  - command: oc create -f cgu.yaml -n talm-vap-tenant
+  - script: |
+      for _ in $(seq 60); do
+        if oc get clustergroupupgrade vap-probe -n talm-vap-tenant -o jsonpath='{.metadata.finalizers}' |
+          grep -q ran.openshift.io/cleanup-finalizer; then
+          exec oc delete namespace talm-vap-tenant --wait=false
+        fi
+        sleep 1
+      done
+      echo "TALM did not add its finalizer to the CGU"
+      exit 1
