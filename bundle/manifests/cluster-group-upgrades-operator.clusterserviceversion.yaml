@@ -304,6 +304,12 @@ spec:
           - update
           - watch
         - apiGroups:
+          - authorization.k8s.io
+          resources:
+          - subjectaccessreviews
+          verbs:
+          - create
+        - apiGroups:
           - cluster.open-cluster-management.io
           resources:
           - managedclusters
@@ -622,3 +628,48 @@ spec:
     name: Red Hat
   replaces: cluster-group-upgrades-operator.v4.14.0
   version: 4.16.0
+  webhookdefinitions:
+  - admissionReviewVersions:
+    - v1
+    containerPort: 443
+    deploymentName: cluster-group-upgrades-controller-manager-v2
+    failurePolicy: Fail
+    generateName: cgu-required-privileges.talm.openshift.io
+    matchPolicy: Equivalent
+    rules:
+    - apiGroups:
+      - ran.openshift.io
+      apiVersions:
+      - v1alpha1
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - clustergroupupgrades
+    sideEffects: None
+    targetPort: 9443
+    type: ValidatingAdmissionWebhook
+    webhookPath: /validate-cgu-required-privileges
+  - admissionReviewVersions:
+    - v1
+    containerPort: 443
+    deploymentName: cluster-group-upgrades-controller-manager-v2
+    failurePolicy: Fail
+    generateName: ibgu-required-privileges.talm.openshift.io
+    matchPolicy: Equivalent
+    rules:
+    - apiGroups:
+      - lcm.openshift.io
+      apiVersions:
+      - v1alpha1
+      operations:
+      - CREATE
+      - UPDATE
+      - DELETE
+      resources:
+      - imagebasedgroupupgrades
+    sideEffects: None
+    targetPort: 9443
+    type: ValidatingAdmissionWebhook
+    webhookPath: /validate-ibgu-required-privileges

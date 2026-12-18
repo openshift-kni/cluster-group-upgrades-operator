@@ -201,6 +201,7 @@ vet: ## Run go vet against code.
 unittests: pre-cache-unit-test
 	@echo "Running unittests"
 	go test -v ./controllers/...
+	go test -v ./pkg/admissionwebhook/...
 	@echo "Running backup unittests"
 	go test -v ./recovery/cmd/...
 	
@@ -406,7 +407,14 @@ uninstall-acm-crds:
 
 kuttl-test: ## Run KUTTL tests
 	@echo "Running KUTTL tests"
-	kubectl-kuttl test --namespace default
+	@if kubectl get validatingwebhookconfigurations -o jsonpath='{.items[*].webhooks[*].name}' 2>/dev/null | \
+		grep -qw cgu-required-privileges.talm.openshift.io || \
+		kubectl get csv -A -o name 2>/dev/null | grep -q cluster-group-upgrades-operator; then \
+		kubectl-kuttl test --namespace default tests/kuttl/cgu/ tests/kuttl/ibgu/ tests/kuttl/webhook/; \
+	else \
+		echo "TALM admission webhooks are not deployed, skipping tests/kuttl/webhook/"; \
+		kubectl-kuttl test --namespace default; \
+	fi
 
 start-test-proxy:
 	@echo "Start kubectl proxy for testing"

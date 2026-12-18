@@ -1,0 +1,7 @@
+# Deleting the IBGU garbage-collects the CGUs it owns. The admission webhook
+# must allow the garbage collector to delete them.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 60
+commands:
+  - script: test -z "$(oc get clustergroupupgrades.ran.openshift.io -n default -l ibgu=upgrade-4.15.0 -o name)"

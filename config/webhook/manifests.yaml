@@ -1,0 +1,50 @@
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingWebhookConfiguration
+metadata:
+  name: validating-webhook-configuration
+webhooks:
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-cgu-required-privileges
+  failurePolicy: Fail
+  matchPolicy: Equivalent
+  name: cgu-required-privileges.talm.openshift.io
+  rules:
+  - apiGroups:
+    - ran.openshift.io
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    - DELETE
+    resources:
+    - clustergroupupgrades
+  sideEffects: None
+- admissionReviewVersions:
+  - v1
+  clientConfig:
+    service:
+      name: webhook-service
+      namespace: system
+      path: /validate-ibgu-required-privileges
+  failurePolicy: Fail
+  matchPolicy: Equivalent
+  name: ibgu-required-privileges.talm.openshift.io
+  rules:
+  - apiGroups:
+    - lcm.openshift.io
+    apiVersions:
+    - v1alpha1
+    operations:
+    - CREATE
+    - UPDATE
+    - DELETE
+    resources:
+    - imagebasedgroupupgrades
+  sideEffects: None
