@@ -168,43 +168,28 @@ An existing VAP or binding with a different name is not adopted and can remain
 active independently. If it matches CGU or IBGU requests, both policies are
 evaluated and every applicable `Deny` validation must pass.
 
-## Rollout, upgrade, and uninstall
+## Upgrade and uninstall
 
-1. Review existing CGUs/IBGUs and referenced inputs before enabling or resuming
-   reconciliation. Restrict untrusted writes during rollout; admission does not
-   revalidate old objects.
-2. Review existing policies and bindings with the same names, then deploy the
-   operator with its generated ClusterRole/CSV. Wait for both policies and
-   bindings and operator readiness.
-3. Test server-side dry-run CREATE, UPDATE/PATCH, and DELETE for both CRs. A caller
-   with only CR write permission must be rejected by the corresponding policy.
-   A trusted administrator for each CR type and the actual controller ServiceAccount
-   must pass.
-   A successful `oc auth can-i` checks RBAC only and does not test admission.
-4. Confirm that the VAPs and their bindings remain present, have completed
-   API-server type checking, and report no policy drift. If a policy or binding
-   is deleted or modified, TALM must recreate or reconcile it before normal
-   CGU/IBGU processing is restored.
-5. Restore intended access only after those checks. An OLM upgrade or rollback
-   must be tested in a disposable OpenShift cluster before release.
+When upgrading to a TALM version with these policies:
 
-Policies and bindings are intentionally retained when the operator stops. They
-have an owner reference to the corresponding TALM CRD, so deleting the CRD can
-also garbage-collect its policy and binding. Removing only the operator pod does
-not remove admission enforcement. A rollback can leave the newer policy profile
-enforced; review compatibility explicitly. Changing fields managed by TALM
-manually is temporary: the active operator restores them on its next
-reconciliation.
+1. If CGUs or IBGUs are written by identities that do not hold the checked
+   permissions, create the admin groups and their RBAC first. See
+   [Configuring the TALM admin groups](#configuring-the-talm-admin-groups).
+2. After the upgrade, review the existing CGUs and IBGUs, especially in
+   namespaces where tenants have `edit` or `admin` access. The policies do not
+   check objects that already exist.
 
-The owner is the cluster-scoped CRD itself (`clustergroupupgrades.ran.openshift.io`
-or `imagebasedgroupupgrades.lcm.openshift.io`), not an individual CGU or IBGU
-object. This keeps the global admission policy lifecycle independent of any
-single namespaced custom resource.
+If the standalone policies from the KCS article are installed, TALM replaces
+them with its own version. No action is needed.
 
-Because CRD deletion can remove the associated policy and binding, treat CRD
-deletion as part of the TALM uninstall procedure and verify the resulting
-admission state. If TALM is removed while the CRDs are retained, the policies
-remain active and must be deleted explicitly if they are no longer wanted.
+Uninstalling TALM through OLM does not delete the CRDs, so the policies and
+bindings remain. They are deleted automatically only if the CGU and IBGU CRDs
+are deleted. To remove them while keeping the CRDs:
+
+```bash
+oc delete validatingadmissionpolicybinding talm-cgu-required-privileges talm-ibgu-required-privileges
+oc delete validatingadmissionpolicy talm-cgu-required-privileges talm-ibgu-required-privileges
+```
 
 ## References
 
