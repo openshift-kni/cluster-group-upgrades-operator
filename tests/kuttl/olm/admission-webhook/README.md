@@ -10,6 +10,13 @@ matrix against a local API server.
 See [TALM admission webhook](../../../../docs/admission-webhook.md) for how the
 webhooks work.
 
+## When it runs
+
+The webhooks only exist when TALM is installed by OLM, which registers them and
+provides their serving certificate. `make kuttl-test` runs this test when a TALM
+ClusterServiceVersion exists, so it always runs in CI and fails there if the
+webhooks are missing. It is skipped on kind or with `make deploy`.
+
 ## Identities
 
 The test runs `oc` as cluster-admin and impersonates two other identities with

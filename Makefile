@@ -407,7 +407,12 @@ uninstall-acm-crds:
 
 kuttl-test: ## Run KUTTL tests
 	@echo "Running KUTTL tests"
-	kubectl-kuttl test --namespace default
+	@if kubectl get csv -A -o name 2>/dev/null | grep -q cluster-group-upgrades-operator; then \
+		kubectl-kuttl test --namespace default tests/kuttl/cgu/ tests/kuttl/ibgu/ tests/kuttl/olm/; \
+	else \
+		echo "TALM is not installed by OLM, skipping tests/kuttl/olm/"; \
+		kubectl-kuttl test --namespace default; \
+	fi
 
 start-test-proxy:
 	@echo "Start kubectl proxy for testing"
