@@ -24,8 +24,7 @@ The controller passes using its existing resource permissions.
 
 Both policies apply to CREATE, UPDATE (including PATCH), and DELETE of the main
 CR in every namespace, with `failurePolicy: Fail` and binding actions `Deny, Audit`.
-They do not match GET/LIST/WATCH or subresources such as `/status`. They do not
-intercept ManifestWork, PreCachingConfig, or BackupContent requests.
+They do not match GET/LIST/WATCH or subresources such as `/status`.
 
 Two Kubernetes cleanup controllers are excluded through `matchConditions`,
 because they only act on objects whose removal was already authorized elsewhere
