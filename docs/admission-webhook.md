@@ -57,9 +57,7 @@ make admission succeed. Review legitimate callers before rollout.
 
 - Members of the `talm-cgu-admins` group are allowed for CGU, and members of the
   `talm-ibgu-admins` group for IBGU, after RBAC has granted them write access to
-  that CR. Kubernetes does not manage group membership; the groups must be
-  defined and protected by the cluster's identity provider. Anyone who can add
-  identities to these groups can bypass the checks for that CR type.
+  that CR. See [Configuring the TALM admin groups](#configuring-the-talm-admin-groups).
 - `system:serviceaccount:kube-system:generic-garbage-collector` is allowed for
   UPDATE and DELETE. It deletes CGUs owned by a deleted IBGU or ManagedCluster,
   and removes the `orphan` and `foregroundDeletion` finalizers. Deleting the
@@ -72,6 +70,69 @@ Neither controller is allowed to CREATE. Deleting a CGU still runs TALM's cleanu
 finalizer, so anyone who may delete a namespace can remove the CGUs and IBGUs in
 it. Do not create CGUs or IBGUs in namespaces administered by identities that
 should not be able to stop them.
+
+## Configuring the TALM admin groups
+
+The webhook recognizes the exact group names `talm-cgu-admins` for CGU and
+`talm-ibgu-admins` for IBGU. Kubernetes does not create or manage group
+membership; the groups must be defined and protected by the cluster's configured
+identity provider. The group names are taken from the authenticated request.
+
+An administrator must also grant each group write access to its corresponding
+TALM CR. For example, the following optional RBAC manifests grant each group
+access only to its own CR:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: talm-cgu-admin
+rules:
+- apiGroups: [ran.openshift.io]
+  resources: [clustergroupupgrades]
+  verbs: [create, get, list, watch, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: talm-cgu-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: talm-cgu-admin
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: talm-cgu-admins
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: talm-ibgu-admin
+rules:
+- apiGroups: [lcm.openshift.io]
+  resources: [imagebasedgroupupgrades]
+  verbs: [create, get, list, watch, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: talm-ibgu-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: talm-ibgu-admin
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: talm-ibgu-admins
+```
+
+This RBAC manifest is intentionally optional and must be reviewed and applied by
+the cluster administrator. The operator does not create the group or install this
+binding automatically. Anyone who can add identities to `talm-cgu-admins` or
+`talm-ibgu-admins` can bypass the additional permission checks for that CR type,
+so group membership must be restricted to trusted administrators.
 
 ## Requirements and lifecycle
 
