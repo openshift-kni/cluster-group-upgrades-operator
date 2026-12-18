@@ -118,6 +118,4 @@ These cases need a different setup and are tested elsewhere or manually:
 - Every operation (create, update, patch, delete) for each identity, the garbage
   collector and the namespace controller: covered by
   `pkg/admissionpolicy/integration_test.go`.
-- Upgrading from a TALM version without the policies, with existing CGUs: the CI
-  installs a single bundle, so this is tested manually.
 - Deleting the CGU and IBGU CRDs: the other kuttl tests need them.
