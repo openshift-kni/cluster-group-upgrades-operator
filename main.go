@@ -20,6 +20,7 @@ import (
 	"crypto/tls"
 	"flag"
 	"os"
+	"path/filepath"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -39,6 +40,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
 	"github.com/openshift-kni/cluster-group-upgrades-operator/controllers"
+	"github.com/openshift-kni/cluster-group-upgrades-operator/pkg/admissionwebhook"
 	ranv1alpha1 "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/api/clustergroupupgrades/v1alpha1"
 	ibguv1alpha1 "github.com/openshift-kni/cluster-group-upgrades-operator/pkg/api/imagebasedgroupupgrades/v1alpha1"
 	policiesv1 "open-cluster-management.io/governance-policy-propagator/api/v1"
@@ -56,6 +58,8 @@ import (
 var (
 	scheme   = runtime.NewScheme()
 	setupLog = ctrl.Log.WithName("setup")
+	// webhookCertDir is where OLM mounts the webhook serving certificate.
+	webhookCertDir = filepath.Join(os.TempDir(), "k8s-webhook-server", "serving-certs")
 )
 
 func init() {
@@ -118,6 +122,7 @@ func main() {
 		},
 		WebhookServer: webhook.NewServer(webhook.Options{
 			Port:    9443,
+			CertDir: webhookCertDir,
 			TLSOpts: []func(config *tls.Config){disableHTTP2},
 		}),
 		Cache: cache.Options{
@@ -159,6 +164,22 @@ func main() {
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ImageBasedGroupUpgrade")
 		os.Exit(1)
+	}
+
+	// OLM mounts the serving certificate for the webhooks declared in the CSV.
+	// Without it (make run, make deploy) the webhooks are not registered with
+	// the API server either, so there is nothing to serve.
+	if _, err := os.Stat(filepath.Join(webhookCertDir, "tls.crt")); err == nil {
+		if err := admissionwebhook.Register(mgr); err != nil {
+			setupLog.Error(err, "unable to set up admission webhooks")
+			os.Exit(1)
+		}
+		if err := mgr.AddReadyzCheck("webhook", mgr.GetWebhookServer().StartedChecker()); err != nil {
+			setupLog.Error(err, "unable to set up webhook ready check")
+			os.Exit(1)
+		}
+	} else {
+		setupLog.Info("admission webhooks disabled: no serving certificate", "certDir", webhookCertDir)
 	}
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
