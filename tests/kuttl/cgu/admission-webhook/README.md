@@ -94,5 +94,3 @@ These cases need a different setup and are tested elsewhere or manually:
   collector and the namespace controller: covered by
   `pkg/admissionwebhook/integration_test.go`.
 - Deleting the ValidatingWebhookConfiguration: OLM manages it, not TALM.
-- Upgrading from a TALM version without the webhooks, with existing CGUs: the
-  CI installs a single bundle, so this is tested manually.
