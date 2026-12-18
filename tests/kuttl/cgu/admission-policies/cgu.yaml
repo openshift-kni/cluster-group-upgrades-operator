@@ -1,0 +1,12 @@
+# Minimal CGU used as a probe. It selects no clusters and is not enabled, so
+# TALM never remediates anything for it.
+apiVersion: ran.openshift.io/v1alpha1
+kind: ClusterGroupUpgrade
+metadata:
+  name: vap-probe
+spec:
+  enable: false
+  clusters: []
+  managedPolicies: []
+  remediationStrategy:
+    maxConcurrency: 1

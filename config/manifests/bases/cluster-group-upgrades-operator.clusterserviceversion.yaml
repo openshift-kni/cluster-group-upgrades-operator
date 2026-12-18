@@ -239,6 +239,13 @@ spec:
   - name: Cluster Group Upgrades Operator
     url: https://cluster-group-upgrades-operator.domain
   maturity: alpha
+  nativeAPIs:
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicy
+    version: v1
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicyBinding
+    version: v1
   provider:
     name: Red Hat
   replaces: cluster-group-upgrades-operator.v4.14.0

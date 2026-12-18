@@ -53,6 +53,8 @@ import (
 
 // IBGUReconciler reconciles a ImageBasedGroupUpgrade object
 type IBGUReconciler struct {
+	// AdmissionCheck is wired by main to verify the managed policies before any effects.
+	AdmissionCheck func(context.Context) error
 	client.Client
 	Log      logr.Logger
 	Scheme   *runtime.Scheme
@@ -76,6 +78,12 @@ const LcaAnnotationSuffix = "lca.openshift.io"
 // For more details, check Reconcile and its Result here:
 // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.8.3/pkg/reconcile
 func (r *IBGUReconciler) Reconcile(ctx context.Context, req ctrl.Request) (nextReconcile ctrl.Result, err error) {
+	if r.AdmissionCheck != nil {
+		if err := r.AdmissionCheck(ctx); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
+
 	r.Log.Info("Start reconciling IBGU", "name", req.NamespacedName)
 	defer func() {
 		if nextReconcile.RequeueAfter > 0 {
