@@ -52,8 +52,6 @@ const (
 
 // ManagedClusterForCguReconciler reconciles a ManagedCluster object to auto create the ClusterGroupUpgrade
 type ManagedClusterForCguReconciler struct {
-	// AdmissionCheck is wired by main to verify the managed policies before any effects.
-	AdmissionCheck func(context.Context) error
 	client.Client
 	Log    logr.Logger
 	Scheme *runtime.Scheme
@@ -77,11 +75,6 @@ type ManagedClusterForCguReconciler struct {
 // Note: The Controller will requeue the Request to be processed again if the returned error is non-nil or
 // Result.Requeue is true, otherwise upon completion it will remove the work from the queue.
 func (r *ManagedClusterForCguReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
-	if r.AdmissionCheck != nil {
-		if err := r.AdmissionCheck(ctx); err != nil {
-			return ctrl.Result{}, err
-		}
-	}
 
 	managedCluster := &clusterv1.ManagedCluster{}
 	if err := r.Get(ctx, types.NamespacedName{Name: req.Name}, managedCluster); err != nil {

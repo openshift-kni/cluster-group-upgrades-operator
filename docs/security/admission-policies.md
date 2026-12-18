@@ -151,8 +151,10 @@ A leader-elected manager reconciles the embedded objects every ten seconds using
 an uncached client. It waits for policy type-check status without warnings before
 creating the corresponding binding. It repairs spec drift and missing objects.
 
-Readiness and each CGU, IBGU, and automatic ManagedCluster-to-CGU reconciliation
-verify all four persisted objects with uncached reads. Missing objects, spec
+Readiness and each CGU and IBGU reconciliation verify all four persisted objects
+with uncached reads. The automatic ManagedCluster-to-CGU controller is not gated:
+it only creates the ZTP CGU as TALM, and that CGU is not acted on until the CGU
+reconciliation passes the check. Missing objects, spec
 drift, stale type-check status, or API errors block those
 reconciliations. A request already in flight is not cancelled by a later change.
 

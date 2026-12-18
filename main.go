@@ -203,10 +203,9 @@ func main() {
 	//+kubebuilder:scaffold:builder
 
 	if err = (&controllers.ManagedClusterForCguReconciler{
-		AdmissionCheck: policyManager.Check,
-		Client:         mgr.GetClient(),
-		Log:            ctrl.Log.WithName("controllers").WithName("ManagedClusterForCGU"),
-		Scheme:         mgr.GetScheme(),
+		Client: mgr.GetClient(),
+		Log:    ctrl.Log.WithName("controllers").WithName("ManagedClusterForCGU"),
+		Scheme: mgr.GetScheme(),
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "ManagedClusterForCGU")
 		os.Exit(1)

@@ -33,7 +33,6 @@ func TestAdmissionPolicyGateBeforeEffects(t *testing.T) {
 	for _, r := range []reconcile.Reconciler{
 		&ClusterGroupUpgradeReconciler{AdmissionCheck: check},
 		&IBGUReconciler{AdmissionCheck: check},
-		&ManagedClusterForCguReconciler{AdmissionCheck: check},
 	} {
 		_, err := r.Reconcile(context.Background(), ctrl.Request{})
 		if !errors.Is(err, blocked) {
