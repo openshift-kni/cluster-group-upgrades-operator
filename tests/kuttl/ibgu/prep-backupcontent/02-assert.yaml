@@ -1,0 +1,11 @@
+# Deleting the IBGUs garbage-collects the CGUs they own. The admission policies
+# must allow the garbage collector to delete them.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 60
+commands:
+  - script: |
+      set -eu
+      for ibgu in bc-copy bc-upgrade-only; do
+        test -z "$(oc get clustergroupupgrades.ran.openshift.io -n default -l "ibgu=${ibgu}" -o name)"
+      done

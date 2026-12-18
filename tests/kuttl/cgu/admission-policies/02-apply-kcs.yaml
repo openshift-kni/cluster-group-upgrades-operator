@@ -1,0 +1,11 @@
+# Overwrite the TALM-managed policies with the standalone KCS version, which has
+# no admin-group exceptions. The output must show that the policies changed.
+apiVersion: kuttl.dev/v1beta1
+kind: TestStep
+commands:
+  - script: |
+      set -eu
+      out=$(oc apply -f kcs-policies.yaml)
+      echo "${out}"
+      echo "${out}" | grep -q "validatingadmissionpolicy.admissionregistration.k8s.io/talm-cgu-required-privileges configured"
+      echo "${out}" | grep -q "validatingadmissionpolicy.admissionregistration.k8s.io/talm-ibgu-required-privileges configured"
