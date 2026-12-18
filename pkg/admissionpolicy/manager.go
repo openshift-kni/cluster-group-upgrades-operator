@@ -97,11 +97,13 @@ func spec(object client.Object) any {
 		return struct {
 			FailurePolicy    *admissionv1.FailurePolicyType
 			MatchConstraints *admissionv1.MatchResources
+			MatchConditions  []admissionv1.MatchCondition
 			Variables        []admissionv1.Variable
 			Validations      []admissionv1.Validation
 		}{
 			FailurePolicy:    value.Spec.FailurePolicy,
 			MatchConstraints: value.Spec.MatchConstraints,
+			MatchConditions:  value.Spec.MatchConditions,
 			Variables:        value.Spec.Variables,
 			Validations:      value.Spec.Validations,
 		}

@@ -261,7 +261,28 @@ func TestAdmissionIntegration(t *testing.T) {
 		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "cr-writer"},
 		Subjects: []rbacv1.Subject{{Kind: "Group", APIGroup: rbacv1.GroupName, Name: "talm-ibgu-admins"}},
 	})
+	// The kube-system cleanup controllers get the same CR write RBAC as user1
+	// so that only the VAP match conditions distinguish them.
+	gcName := "system:serviceaccount:kube-system:generic-garbage-collector"
+	nsControllerName := "system:serviceaccount:kube-system:namespace-controller"
+	for name, username := range map[string]string{"gc": gcName, "ns-controller": nsControllerName} {
+		create(&rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: "vap-test"},
+			RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: "cr-writer"},
+			Subjects: []rbacv1.Subject{{Kind: "User", APIGroup: rbacv1.GroupName, Name: username}},
+		})
+	}
 	user := newCaller("user1", "system:authenticated")
+	gc := newCaller(gcName, "system:serviceaccounts", "system:serviceaccounts:kube-system", "system:authenticated")
+	nsController := newCaller(nsControllerName, "system:serviceaccounts", "system:serviceaccounts:kube-system", "system:authenticated")
+	all := map[string]bool{"create": true, "update": true, "patch": true, "delete": true}
+	only := func(ops ...string) map[string]bool {
+		denied := map[string]bool{}
+		for _, op := range ops {
+			denied[op] = true
+		}
+		return denied
+	}
+	none := only()
 	cguGroupAdmin := newCaller("cgu-group-admin", "system:authenticated", "talm-cgu-admins")
 	ibguGroupAdmin := newCaller("ibgu-group-admin", "system:authenticated", "talm-ibgu-admins")
 	for i, typ := range types {
@@ -273,16 +294,24 @@ func TestAdmissionIntegration(t *testing.T) {
 		fixture.SetName("probe-" + kind)
 		fixture.SetNamespace("vap-test")
 		create(fixture)
+		groupAdmin := func(adminKind string) map[string]bool {
+			if kind == adminKind {
+				return none
+			}
+			return all
+		}
 		callers := []struct {
 			name   string
 			c      client.Client
-			denied bool
+			denied map[string]bool
 		}{
-			{"user1", user, true},
-			{"talm-cgu-admins member", cguGroupAdmin, kind != "cgu"},
-			{"talm-ibgu-admins member", ibguGroupAdmin, kind != "ibgu"},
-			{"administrator", admin, false},
-			{"operator", operator, false},
+			{"user1", user, all},
+			{"talm-cgu-admins member", cguGroupAdmin, groupAdmin("cgu")},
+			{"talm-ibgu-admins member", ibguGroupAdmin, groupAdmin("ibgu")},
+			{"administrator", admin, none},
+			{"operator", operator, none},
+			{"garbage collector", gc, only("create")},
+			{"namespace controller", nsController, only("create", "update", "patch")},
 		}
 		for _, caller := range callers {
 			// Wait for RBAC and VAP propagation using the same dry-run CREATE.
@@ -292,7 +321,7 @@ func TestAdmissionIntegration(t *testing.T) {
 			probe.SetName("create-" + kind)
 			err := wait.PollUntilContextTimeout(ctx, 200*time.Millisecond, 20*time.Second, true, func(ctx context.Context) (bool, error) {
 				last = caller.c.Create(ctx, probe.DeepCopy(), client.DryRunAll)
-				if caller.denied {
+				if caller.denied["create"] {
 					return apierrors.IsForbidden(last) && strings.Contains(last.Error(), policy) && strings.Contains(last.Error(), "requires all additional cluster-wide permissions checked by this policy."), nil
 				}
 				return last == nil, nil
@@ -317,7 +346,7 @@ func TestAdmissionIntegration(t *testing.T) {
 					case "delete":
 						err = caller.c.Delete(ctx, object, client.DryRunAll)
 					}
-					if caller.denied {
+					if caller.denied[op] {
 						if !apierrors.IsForbidden(err) || !strings.Contains(err.Error(), policy) || !strings.Contains(err.Error(), "requires all additional cluster-wide permissions checked by this policy.") {
 							t.Fatalf("expected policy denial, got %v", err)
 						}

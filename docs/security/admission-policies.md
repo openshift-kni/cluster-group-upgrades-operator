@@ -27,6 +27,23 @@ CR in every namespace, with `failurePolicy: Fail` and binding actions `Deny, Aud
 They do not match GET/LIST/WATCH or subresources such as `/status`. They do not
 intercept ManifestWork, PreCachingConfig, or BackupContent requests.
 
+Two Kubernetes cleanup controllers are excluded through `matchConditions`,
+because they only act on objects whose removal was already authorized elsewhere
+and they do not hold the checked permissions:
+
+- `system:serviceaccount:kube-system:generic-garbage-collector`, for UPDATE and
+  DELETE only. It deletes CGUs owned by a deleted IBGU or ManagedCluster, and
+  removes the `orphan` and `foregroundDeletion` finalizers and owner references.
+  Deleting the owner is itself subject to the IBGU policy or cluster-scoped RBAC,
+  and adding an owner reference to a CGU requires an UPDATE that the policy checks.
+- `system:serviceaccount:kube-system:namespace-controller`, for DELETE only. It
+  removes the CRs of a namespace whose deletion RBAC has already allowed.
+
+Neither controller is excluded for CREATE. Deleting a CGU still runs TALM's
+cleanup finalizer, so anyone who may delete a namespace can remove the CGUs and
+IBGUs in it. Do not create CGUs or IBGUs in namespaces administered by
+identities that should not be able to stop them.
+
 The CGU policy checks these cluster-wide permissions:
 
 - Placement and PlacementBinding: create, update, delete, deletecollection.

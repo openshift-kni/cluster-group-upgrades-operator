@@ -21,6 +21,19 @@ spec:
       resources:
       - clustergroupupgrades
       scope: Namespaced
+  matchConditions:
+  # Kubernetes controllers that only act on objects whose deletion was already
+  # authorized elsewhere: the garbage collector removes dependents of a deleted
+  # owner (IBGU or ManagedCluster), and the namespace controller empties a
+  # namespace whose deletion was authorized by RBAC. Neither can create CRs.
+  - name: exclude-kube-system-cleanup-controllers
+    expression: |-
+      !(
+        (request.userInfo.username == 'system:serviceaccount:kube-system:generic-garbage-collector' &&
+          request.operation in ['UPDATE', 'DELETE']) ||
+        (request.userInfo.username == 'system:serviceaccount:kube-system:namespace-controller' &&
+          request.operation == 'DELETE')
+      )
   variables:
   # This release reconciles Placement. Backports must use the API used by
   # that release (PlacementRule on older branches); do not OR the two APIs.
@@ -155,6 +168,17 @@ spec:
       resources:
       - imagebasedgroupupgrades
       scope: Namespaced
+  matchConditions:
+  # See talm-cgu-required-privileges. For IBGU the garbage collector removes
+  # the foregroundDeletion and orphan finalizers when an IBGU is deleted.
+  - name: exclude-kube-system-cleanup-controllers
+    expression: |-
+      !(
+        (request.userInfo.username == 'system:serviceaccount:kube-system:generic-garbage-collector' &&
+          request.operation in ['UPDATE', 'DELETE']) ||
+        (request.userInfo.username == 'system:serviceaccount:kube-system:namespace-controller' &&
+          request.operation == 'DELETE')
+      )
   variables:
   - name: canCreateManifestWorkReplicaSets
     expression: |-
