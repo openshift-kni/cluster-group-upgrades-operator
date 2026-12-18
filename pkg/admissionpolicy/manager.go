@@ -30,6 +30,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
@@ -45,8 +46,8 @@ const (
 	ibguCRDName = "imagebasedgroupupgrades.lcm.openshift.io"
 )
 
-// Manager is a leader-elected runnable using an uncached client. It manages
-// only the fields declared in its server-side apply configurations. Admission
+// Manager is a leader-elected runnable using an uncached client. It replaces
+// the spec of its policies and server-side applies its bindings. Admission
 // objects remain when the operator stops and are owned by their TALM CRD.
 type Manager struct {
 	client  client.Client
@@ -158,12 +159,16 @@ func (m *Manager) ensureObject(ctx context.Context, desired client.Object) error
 	if err != nil && !apierrors.IsNotFound(err) {
 		return err
 	}
-	if err == nil && !actual.GetDeletionTimestamp().IsZero() {
+	exists := err == nil
+	if exists && !actual.GetDeletionTimestamp().IsZero() {
 		return fmt.Errorf("admission object %s (%T) is being deleted", desired.GetName(), desired)
 	}
 	owner, err := m.ownerReference(ctx, desired)
 	if err != nil {
 		return err
+	}
+	if policy, ok := desired.(*admissionv1.ValidatingAdmissionPolicy); ok {
+		return m.replacePolicy(ctx, policy, actual.(*admissionv1.ValidatingAdmissionPolicy), exists, owner)
 	}
 	applyObject := desired.DeepCopyObject().(client.Object)
 	applyObject.SetOwnerReferences([]metav1.OwnerReference{owner})
@@ -171,11 +176,34 @@ func (m *Manager) ensureObject(ctx context.Context, desired client.Object) error
 	if err != nil {
 		return err
 	}
-	// Server-side apply adopts the named object and claims only the fields in
-	// the desired configuration. ForceOwnership makes the operator authoritative
-	// for those fields while preserving fields managed by other actors.
+	// Bindings use server-side apply: it adopts the named object and claims
+	// only the fields in the desired configuration, so matchResources managed
+	// by another component is preserved. ForceOwnership makes the operator
+	// authoritative for the fields it declares.
 	return m.client.Apply(ctx, applyConfig,
 		client.FieldOwner(fieldManager), client.ForceOwnership)
+}
+
+// replacePolicy creates the policy, or replaces the whole spec of an existing
+// policy with the same name with the one embedded in this release. Nothing
+// written by another manager or by an earlier profile is kept in the spec.
+// The object is updated in place, so admission is never left without the
+// policy; labels and annotations are preserved.
+func (m *Manager) replacePolicy(ctx context.Context, desired, actual *admissionv1.ValidatingAdmissionPolicy,
+	exists bool, owner metav1.OwnerReference) error {
+	if !exists {
+		policy := desired.DeepCopy()
+		policy.OwnerReferences = []metav1.OwnerReference{owner}
+		return m.client.Create(ctx, policy, client.FieldOwner(fieldManager))
+	}
+	owners := []metav1.OwnerReference{owner}
+	if equality.Semantic.DeepEqual(spec(actual.DeepCopy()), spec(desired.DeepCopy())) &&
+		equality.Semantic.DeepEqual(actual.OwnerReferences, owners) {
+		return nil
+	}
+	actual.Spec = *desired.Spec.DeepCopy()
+	actual.OwnerReferences = owners
+	return m.client.Update(ctx, actual, client.FieldOwner(fieldManager))
 }
 
 func applyConfiguration(object client.Object) (runtime.ApplyConfiguration, error) {
@@ -236,4 +264,21 @@ func (m *Manager) Check(ctx context.Context) error {
 
 func (m *Manager) Ready(request *http.Request) error {
 	return m.Check(request.Context())
+}
+
+// ReadyAfterElection returns a readiness check that reports ready until
+// elected is closed, and Ready afterwards. Only the leader writes the policies,
+// so a replica that is not the leader cannot make them match its own
+// configuration. During a rolling update, the previous pod keeps the lease
+// until the new pod is ready; gating the new pod on the policies would block
+// the update forever. The controllers remain gated by Check either way.
+func (m *Manager) ReadyAfterElection(elected <-chan struct{}) healthz.Checker {
+	return func(request *http.Request) error {
+		select {
+		case <-elected:
+			return m.Ready(request)
+		default:
+			return nil
+		}
+	}
 }
