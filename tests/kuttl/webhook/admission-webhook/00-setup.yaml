@@ -1,0 +1,50 @@
+# Tenant namespace for the CVE scenario. tenant1 gets the standard "edit" role,
+# which includes CGU write access through OLM role aggregation. The
+# cr-writer Role grants the same access explicitly, so the test does not depend
+# on whether OLM still aggregates it. Members of talm-cgu-admins get the same
+# RBAC as tenant1.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: talm-admission-tenant
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: cr-writer
+  namespace: talm-admission-tenant
+rules:
+- apiGroups: [ran.openshift.io]
+  resources: [clustergroupupgrades]
+  verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: tenant-edit
+  namespace: talm-admission-tenant
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: edit
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: User
+  name: tenant1
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: cr-writers
+  namespace: talm-admission-tenant
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: cr-writer
+subjects:
+- apiGroup: rbac.authorization.k8s.io
+  kind: User
+  name: tenant1
+- apiGroup: rbac.authorization.k8s.io
+  kind: Group
+  name: talm-cgu-admins

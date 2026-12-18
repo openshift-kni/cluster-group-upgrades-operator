@@ -25,6 +25,7 @@ COPY vendor/ vendor/
 COPY main.go main.go
 COPY api/ api/
 COPY controllers/ controllers/
+COPY pkg/admissionwebhook/ pkg/admissionwebhook/
 
 # For Konflux, compile with FIPS enabled
 # Otherwise compile normally

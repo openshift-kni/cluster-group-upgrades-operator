@@ -1,0 +1,8 @@
+# Keep the webhook clientConfig service name in sync with the prefixed Service.
+nameReference:
+- kind: Service
+  version: v1
+  fieldSpecs:
+  - kind: ValidatingWebhookConfiguration
+    group: admissionregistration.k8s.io
+    path: webhooks/clientConfig/service/name
