@@ -1,0 +1,15 @@
+# RBAC allows tenant1 to write CGUs and IBGUs, so any later denial comes from
+# the admission policies. Both TALM-managed policies and bindings exist.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 60
+commands:
+  - script: |
+      set -eu
+      oc auth can-i create clustergroupupgrades.ran.openshift.io -n talm-vap-tenant --as=tenant1
+      oc auth can-i create imagebasedgroupupgrades.lcm.openshift.io -n talm-vap-tenant --as=tenant1
+      for kind in cgu ibgu; do
+        oc get validatingadmissionpolicybinding "talm-${kind}-required-privileges"
+        oc get validatingadmissionpolicy "talm-${kind}-required-privileges" \
+          -o jsonpath='{.spec.validations[0].expression}' | grep -q "talm-${kind}-admins"
+      done
