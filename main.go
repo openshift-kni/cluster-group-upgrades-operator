@@ -165,7 +165,7 @@ func main() {
 		setupLog.Error(err, "unable to register TALM admission policy manager")
 		os.Exit(1)
 	}
-	if err := mgr.AddReadyzCheck("admission-policies", policyManager.Ready); err != nil {
+	if err := mgr.AddReadyzCheck("admission-policies", policyManager.ReadyAfterElection(mgr.Elected())); err != nil {
 		setupLog.Error(err, "unable to register admission policy readiness")
 		os.Exit(1)
 	}
