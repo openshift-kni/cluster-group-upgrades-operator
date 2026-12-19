@@ -28,6 +28,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
 
@@ -43,8 +44,8 @@ const (
 	ibguCRDName = "imagebasedgroupupgrades.lcm.openshift.io"
 )
 
-// Manager is a leader-elected runnable using an uncached client. It manages
-// only the fields declared in its server-side apply configurations. Admission
+// Manager is a leader-elected runnable using an uncached client. It replaces
+// the spec of its policies and server-side applies its bindings. Admission
 // objects remain when the operator stops and are owned by their TALM CRD.
 type Manager struct {
 	client  client.Client
@@ -90,20 +91,24 @@ func spec(object client.Object) any {
 	switch value := object.(type) {
 	case *admissionv1.ValidatingAdmissionPolicy:
 		normalizePolicy(value)
-		// These are the fields present in the embedded policy configuration.
-		// Other spec fields are intentionally left to other field managers.
+		// Compare every policy spec field: the policy is replaced as a whole,
+		// so drift in any of them must be detected.
 		return struct {
 			FailurePolicy    *admissionv1.FailurePolicyType
 			MatchConstraints *admissionv1.MatchResources
 			MatchConditions  []admissionv1.MatchCondition
 			Variables        []admissionv1.Variable
 			Validations      []admissionv1.Validation
+			ParamKind        *admissionv1.ParamKind
+			AuditAnnotations []admissionv1.AuditAnnotation
 		}{
 			FailurePolicy:    value.Spec.FailurePolicy,
 			MatchConstraints: value.Spec.MatchConstraints,
 			MatchConditions:  value.Spec.MatchConditions,
 			Variables:        value.Spec.Variables,
 			Validations:      value.Spec.Validations,
+			ParamKind:        value.Spec.ParamKind,
+			AuditAnnotations: value.Spec.AuditAnnotations,
 		}
 	case *admissionv1.ValidatingAdmissionPolicyBinding:
 		// matchResources is deliberately omitted from the embedded binding and
@@ -156,22 +161,49 @@ func (m *Manager) ensureObject(ctx context.Context, desired client.Object) error
 	if err != nil && !apierrors.IsNotFound(err) {
 		return err
 	}
-	if err == nil && !actual.GetDeletionTimestamp().IsZero() {
+	exists := err == nil
+	if exists && !actual.GetDeletionTimestamp().IsZero() {
 		return fmt.Errorf("admission object %s (%T) is being deleted", desired.GetName(), desired)
 	}
 	owner, err := m.ownerReference(ctx, desired)
 	if err != nil {
 		return err
 	}
+	if policy, ok := desired.(*admissionv1.ValidatingAdmissionPolicy); ok {
+		return m.replacePolicy(ctx, policy, actual.(*admissionv1.ValidatingAdmissionPolicy), exists, owner)
+	}
 	applyObject := desired.DeepCopyObject().(client.Object)
 	applyObject.SetOwnerReferences([]metav1.OwnerReference{owner})
-	// Server-side apply adopts the named object and claims only the fields in
-	// the desired configuration. ForceOwnership makes the operator authoritative
-	// for those fields while preserving fields managed by other actors.
+	// Bindings use server-side apply: it adopts the named object and claims
+	// only the fields in the desired configuration, so matchResources managed
+	// by another component is preserved. ForceOwnership makes the operator
+	// authoritative for the fields it declares.
 	// controller-runtime v0.20 has no client.Client.Apply, so this uses the
 	// equivalent apply patch.
 	return m.client.Patch(ctx, applyObject, client.Apply,
 		client.FieldOwner(fieldManager), client.ForceOwnership)
+}
+
+// replacePolicy creates the policy, or replaces the whole spec of an existing
+// policy with the same name with the one embedded in this release. Nothing
+// written by another manager or by an earlier profile is kept in the spec.
+// The object is updated in place, so admission is never left without the
+// policy; labels and annotations are preserved.
+func (m *Manager) replacePolicy(ctx context.Context, desired, actual *admissionv1.ValidatingAdmissionPolicy,
+	exists bool, owner metav1.OwnerReference) error {
+	if !exists {
+		policy := desired.DeepCopy()
+		policy.OwnerReferences = []metav1.OwnerReference{owner}
+		return m.client.Create(ctx, policy, client.FieldOwner(fieldManager))
+	}
+	owners := []metav1.OwnerReference{owner}
+	if equality.Semantic.DeepEqual(spec(actual.DeepCopy()), spec(desired.DeepCopy())) &&
+		equality.Semantic.DeepEqual(actual.OwnerReferences, owners) {
+		return nil
+	}
+	actual.Spec = *desired.Spec.DeepCopy()
+	actual.OwnerReferences = owners
+	return m.client.Update(ctx, actual, client.FieldOwner(fieldManager))
 }
 
 func (m *Manager) ownerReference(ctx context.Context, desired client.Object) (metav1.OwnerReference, error) {
@@ -221,4 +253,21 @@ func (m *Manager) Check(ctx context.Context) error {
 
 func (m *Manager) Ready(request *http.Request) error {
 	return m.Check(request.Context())
+}
+
+// ReadyAfterElection returns a readiness check that reports ready until
+// elected is closed, and Ready afterwards. Only the leader writes the policies,
+// so a replica that is not the leader cannot make them match its own
+// configuration. During a rolling update, the previous pod keeps the lease
+// until the new pod is ready; gating the new pod on the policies would block
+// the update forever. The controllers remain gated by Check either way.
+func (m *Manager) ReadyAfterElection(elected <-chan struct{}) healthz.Checker {
+	return func(request *http.Request) error {
+		select {
+		case <-elected:
+			return m.Ready(request)
+		default:
+			return nil
+		}
+	}
 }
