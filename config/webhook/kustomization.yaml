@@ -1,0 +1,11 @@
+# Used only by config/manifests to generate the CSV webhookdefinitions.
+# OLM creates the webhook Service, serving certificate, and
+# ValidatingWebhookConfiguration from them, and removes them on uninstall.
+namePrefix: cluster-group-upgrades-
+
+resources:
+- manifests.yaml
+- service.yaml
+
+configurations:
+- kustomizeconfig.yaml
