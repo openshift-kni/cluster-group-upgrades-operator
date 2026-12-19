@@ -1,0 +1,6 @@
+# Remove one binding and one policy while TALM is running.
+apiVersion: kuttl.dev/v1beta1
+kind: TestStep
+commands:
+  - command: oc delete validatingadmissionpolicybinding talm-cgu-required-privileges
+  - command: oc delete validatingadmissionpolicy talm-ibgu-required-privileges

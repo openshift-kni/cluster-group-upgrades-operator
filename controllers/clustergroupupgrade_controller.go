@@ -56,6 +56,8 @@ import (
 
 // ClusterGroupUpgradeReconciler reconciles a ClusterGroupUpgrade object
 type ClusterGroupUpgradeReconciler struct {
+	// AdmissionCheck is wired by main to verify the managed policies before any effects.
+	AdmissionCheck func(context.Context) error
 	client.Client
 	Log      logr.Logger
 	Scheme   *runtime.Scheme
@@ -132,6 +134,12 @@ func requeueWithError(err error) (ctrl.Result, error) {
 //
 //nolint:gocyclo // TODO: simplify this function
 func (r *ClusterGroupUpgradeReconciler) Reconcile(ctx context.Context, req ctrl.Request) (nextReconcile ctrl.Result, err error) {
+	if r.AdmissionCheck != nil {
+		if err := r.AdmissionCheck(ctx); err != nil {
+			return ctrl.Result{}, err
+		}
+	}
+
 	r.Log.Info("Start reconciling CGU", "name", req.NamespacedName)
 	defer func() {
 		if nextReconcile.RequeueAfter > 0 {
