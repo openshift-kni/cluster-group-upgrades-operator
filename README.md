@@ -165,3 +165,10 @@ Found [here](/tests)
 
 1. Export **KUBECONFIG** environment variable to point to your cluster running RHACM
 2. Run **make install run**
+
+## Admission authorization
+
+TALM installs and maintains ValidatingAdmissionPolicies for CGU and IBGU writes.
+Callers must hold the additional permissions required by those policies.
+See [authorization, rollout and verification](docs/security/admission-policies.md)
+before deploying or upgrading this operator.
