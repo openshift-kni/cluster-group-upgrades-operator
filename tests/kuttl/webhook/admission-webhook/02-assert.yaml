@@ -1,0 +1,9 @@
+# The namespace is fully removed instead of staying in Terminating.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 180
+commands:
+  - script: |
+      if oc get namespace talm-admission-tenant -o jsonpath='{.status.phase}' 2>/dev/null; then
+        exit 1
+      fi
