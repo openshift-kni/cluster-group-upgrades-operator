@@ -316,6 +316,34 @@ spec:
           - update
           - watch
         - apiGroups:
+          - admissionregistration.k8s.io
+          resources:
+          - validatingadmissionpolicies
+          - validatingadmissionpolicybindings
+          verbs:
+          - create
+        - apiGroups:
+          - admissionregistration.k8s.io
+          resourceNames:
+          - talm-cgu-required-privileges
+          - talm-ibgu-required-privileges
+          resources:
+          - validatingadmissionpolicies
+          - validatingadmissionpolicybindings
+          verbs:
+          - get
+          - patch
+          - update
+        - apiGroups:
+          - apiextensions.k8s.io
+          resourceNames:
+          - clustergroupupgrades.ran.openshift.io
+          - imagebasedgroupupgrades.lcm.openshift.io
+          resources:
+          - customresourcedefinitions
+          verbs:
+          - get
+        - apiGroups:
           - apps.open-cluster-management.io
           resources:
           - placementrules
@@ -649,6 +677,13 @@ spec:
   - name: Cluster Group Upgrades Operator
     url: https://cluster-group-upgrades-operator.domain
   maturity: alpha
+  nativeAPIs:
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicy
+    version: v1
+  - group: admissionregistration.k8s.io
+    kind: ValidatingAdmissionPolicyBinding
+    version: v1
   provider:
     name: Red Hat
   replaces: cluster-group-upgrades-operator.v4.14.0
