@@ -52,6 +52,15 @@ spec:
     name: fbc-pipeline
   taskRunTemplate:
     serviceAccountName: build-pipeline-topology-aware-lifecycle-manager-fbc-4-16
+  taskRunSpecs:
+    - pipelineTaskName: fbc-fips-check-oci-ta
+      stepSpecs:
+        - name: get-unique-related-images
+          computeResources:
+            requests:
+              memory: 8Gi
+            limits:
+              memory: 8Gi
   workspaces:
     - name: git-auth
       secret:
