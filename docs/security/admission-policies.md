@@ -42,9 +42,11 @@ The IBGU policy checks these cluster-wide permissions:
 - ConfigMap and Secret: get.
 
 The policies check these permissions cluster-wide and always require all of
-them, even if a CGU or IBGU does not use every feature. If a legitimate user or
-GitOps identity is denied, add it to the corresponding admin group instead of
-granting it these cluster-wide permissions.
+them, even if a CGU or IBGU does not use every feature. If a legitimate user is
+denied, add it to the corresponding admin group instead of granting it these
+cluster-wide permissions. Service accounts, including GitOps service accounts,
+cannot use the admin groups; see
+[Service accounts](#service-accounts).
 
 ### Exceptions
 
@@ -130,6 +132,79 @@ binding automatically. Anyone who can add identities to `talm-cgu-admins` or
 `talm-ibgu-admins` can bypass the additional permission checks for that CR type,
 so group membership must be restricted to trusted administrators.
 
+### Service accounts
+
+The admin groups only work for identities whose authenticated request carries
+the group. A service account token carries only `system:serviceaccounts`,
+`system:serviceaccounts:<namespace>`, and `system:authenticated`. On OpenShift,
+membership in a `Group` object is added only for users authenticated through the
+OAuth server, so `oc adm groups add-users talm-cgu-admins
+system:serviceaccount:<namespace>:<name>` succeeds but has no effect on
+admission, and the service account is still denied.
+
+To let a trusted service account, such as a GitOps application controller,
+write CGUs or IBGUs, bind it to a dedicated ClusterRole that grants exactly the
+permissions checked by the corresponding policy. The policies check these
+permissions cluster-wide, so a ClusterRoleBinding is required; a RoleBinding
+does not satisfy them. The service account also needs RBAC write access to the
+CR in its target namespace. For example, for CGU:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: talm-cgu-required-privileges
+rules:
+- apiGroups: [cluster.open-cluster-management.io]
+  resources: [placements]
+  verbs: [create, update, delete, deletecollection]
+- apiGroups: [policy.open-cluster-management.io]
+  resources: [placementbindings]
+  verbs: [create, update, delete, deletecollection]
+- apiGroups: [policy.open-cluster-management.io]
+  resources: [policies]
+  verbs: [get, list]
+- apiGroups: [work.open-cluster-management.io]
+  resources: [manifestworks]
+  verbs: [create, delete, deletecollection]
+- apiGroups: [work.open-cluster-management.io]
+  resources: [manifestworkreplicasets]
+  verbs: [get]
+- apiGroups: [view.open-cluster-management.io]
+  resources: [managedclusterviews]
+  verbs: [create, update, delete, deletecollection]
+- apiGroups: [action.open-cluster-management.io]
+  resources: [managedclusteractions]
+  verbs: [create, delete, deletecollection]
+- apiGroups: [cluster.open-cluster-management.io]
+  resources: [managedclusters]
+  verbs: [update]
+- apiGroups: [""]
+  resources: [configmaps]
+  verbs: [get]
+- apiGroups: [ran.openshift.io]
+  resources: [precachingconfigs]
+  verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: talm-cgu-required-privileges-<name>
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: talm-cgu-required-privileges
+subjects:
+- kind: ServiceAccount
+  name: <name>
+  namespace: <namespace>
+```
+
+For IBGU, use the permissions listed for the IBGU policy in
+[Authorization model](#authorization-model). These are the same permissions
+TALM can exercise for anyone allowed to write the CR, so restrict access to the
+service account, its tokens, impersonation of it, and the sources it applies.
+
 ## Requirements and lifecycle
 
 - Requires OCP 4.17 or later (Kubernetes 1.30+), where the
@@ -187,6 +262,8 @@ When upgrading to a TALM version with these policies:
 1. If CGUs or IBGUs are written by identities that do not hold the checked
    permissions, create the admin groups and their RBAC first. See
    [Configuring the TALM admin groups](#configuring-the-talm-admin-groups).
+   For service accounts, such as GitOps, bind the checked permissions instead.
+   See [Service accounts](#service-accounts).
 2. After the upgrade, review the existing CGUs and IBGUs, especially in
    namespaces where tenants have `edit` or `admin` access. The policies do not
    check objects that already exist.
@@ -207,6 +284,11 @@ A user that can only write CGUs is denied by `talm-cgu-required-privileges`
 (`talm-ibgu-required-privileges` for IBGUs). Members of the corresponding
 admin group, cluster administrators and the TALM service account are allowed.
 `oc auth can-i` only checks RBAC, not admission.
+
+To check a service account, send the request with its own token from a
+kubeconfig that contains only that token, and confirm the identity with
+`oc auth whoami` first. With a client-certificate kubeconfig, `--token` is
+ignored and the request is sent as the certificate's user.
 
 ### Policy cleanup
 
