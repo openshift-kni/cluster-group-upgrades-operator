@@ -2,7 +2,7 @@
 # Manager
 - key: manager
   source: quay.io/openshift-kni/cluster-group-upgrades-operator:4.14.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-4-14@sha256:cf8485cd6fe958eb08cf823e9a5a2c256182a4e00b50b9c047f230113090ff2f
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-4-14@sha256:57c503f939c76b097aec784de3ef0e979922924a6c82662bc38a96fb6d15c53d
 #
 # Precache
 - key: precache_img
