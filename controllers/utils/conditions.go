@@ -61,6 +61,8 @@ var ConditionReasons = struct {
 	PreflightWindowExpired        ConditionReason
 	SpokeClusterUnavailable       ConditionReason
 	SeedFormatMismatch            ConditionReason
+	BackupReferenceUnresolvable   ConditionReason
+	SeedPullSecretNotFound        ConditionReason
 }{
 	Completed:                     "Completed",
 	ClusterSelectionCompleted:     "ClusterSelectionCompleted",
@@ -92,6 +94,8 @@ var ConditionReasons = struct {
 	PreflightWindowExpired:        "PreflightWindowExpired",
 	SpokeClusterUnavailable:       "SpokeClusterUnavailable",
 	SeedFormatMismatch:            "SeedFormatMismatch",
+	BackupReferenceUnresolvable:   "BackupReferenceUnresolvable",
+	SeedPullSecretNotFound:        "SeedPullSecretNotFound",
 }
 
 // InProgressMessages defines the in progress messages for the conditions by rollout type

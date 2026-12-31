@@ -2881,7 +2881,7 @@ func TestGateOrderEmptyBeforeReferenceBeforeSeed(t *testing.T) {
 	succeeded := succeededCondition(ibgu)
 	assert.NotNil(t, succeeded)
 	assert.Equal(t, string(utils.ConditionReasons.NoClustersMatchSelector), succeeded.Reason)
-	assert.NotEqual(t, string(utils.ConditionReasons.UnresolvableDenpendency), succeeded.Reason)
+	assert.NotEqual(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), succeeded.Reason)
 	// The registry was never read: the empty-set gate short-circuited before the seed gate.
 	assert.False(t, reader.called)
 }
@@ -2957,12 +2957,15 @@ func TestPlanHasPrep(t *testing.T) {
 
 func TestResolvePrepReferences(t *testing.T) {
 	tests := []struct {
-		name          string
-		backupContent []lcav1.BackupContentRef
-		oadpContent   []lcav1.ConfigMapRef
-		existingBC    []*ibguv1alpha1.BackupContent
-		existingCM    []*corev1.ConfigMap
-		expected      []string
+		name           string
+		backupContent  []lcav1.BackupContentRef
+		oadpContent    []lcav1.ConfigMapRef
+		pullSecret     string
+		existingBC     []*ibguv1alpha1.BackupContent
+		existingCM     []*corev1.ConfigMap
+		existingSecret []*corev1.Secret
+		expectedBackup []string
+		expectedSecret []string
 	}{
 		{
 			name:          "all backupContent present",
@@ -2971,44 +2974,71 @@ func TestResolvePrepReferences(t *testing.T) {
 				hubBackupContent("bc1", "namespace"),
 				hubBackupContent("bc2", "namespace"),
 			},
-			expected: nil,
+			expectedBackup: nil,
+			expectedSecret: nil,
 		},
 		{
-			name:          "one backupContent missing",
-			backupContent: []lcav1.BackupContentRef{{Name: "bc1"}, {Name: "bc2"}},
-			existingBC:    []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "namespace")},
-			expected:      []string{`BackupContent "bc2"`},
+			name:           "one backupContent missing",
+			backupContent:  []lcav1.BackupContentRef{{Name: "bc1"}, {Name: "bc2"}},
+			existingBC:     []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "namespace")},
+			expectedBackup: []string{`BackupContent "bc2"`},
+			expectedSecret: nil,
 		},
 		{
-			name:          "both backupContent missing",
-			backupContent: []lcav1.BackupContentRef{{Name: "bc1"}, {Name: "bc2"}},
-			expected:      []string{`BackupContent "bc1"`, `BackupContent "bc2"`},
+			name:           "both backupContent missing",
+			backupContent:  []lcav1.BackupContentRef{{Name: "bc1"}, {Name: "bc2"}},
+			expectedBackup: []string{`BackupContent "bc1"`, `BackupContent "bc2"`},
+			expectedSecret: nil,
 		},
 		{
-			name:          "backupContent and oadpContent both present",
-			backupContent: []lcav1.BackupContentRef{{Name: "bc1"}},
-			oadpContent:   []lcav1.ConfigMapRef{{Name: "cm1", Namespace: "ns1"}},
-			existingBC:    []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "namespace")},
-			existingCM:    []*corev1.ConfigMap{oadpConfigMap("cm1", "ns1")},
-			expected:      nil,
+			name:           "backupContent and oadpContent both present",
+			backupContent:  []lcav1.BackupContentRef{{Name: "bc1"}},
+			oadpContent:    []lcav1.ConfigMapRef{{Name: "cm1", Namespace: "ns1"}},
+			existingBC:     []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "namespace")},
+			existingCM:     []*corev1.ConfigMap{oadpConfigMap("cm1", "ns1")},
+			expectedBackup: nil,
+			expectedSecret: nil,
 		},
 		{
-			name:        "oadpContent configmap missing",
-			oadpContent: []lcav1.ConfigMapRef{{Name: "cm1", Namespace: "ns1"}},
-			expected:    []string{`ConfigMap "ns1/cm1"`},
+			name:           "oadpContent configmap missing",
+			oadpContent:    []lcav1.ConfigMapRef{{Name: "cm1", Namespace: "ns1"}},
+			expectedBackup: []string{`ConfigMap "ns1/cm1"`},
+			expectedSecret: nil,
 		},
 		{
-			name:          "mixed missing across both kinds, sorted",
-			backupContent: []lcav1.BackupContentRef{{Name: "bc2"}, {Name: "bc1"}},
-			oadpContent:   []lcav1.ConfigMapRef{{Name: "cm1", Namespace: "ns1"}},
-			existingBC:    []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "namespace")},
-			expected:      []string{`BackupContent "bc2"`, `ConfigMap "ns1/cm1"`},
+			name:           "mixed missing across both kinds, sorted",
+			backupContent:  []lcav1.BackupContentRef{{Name: "bc2"}, {Name: "bc1"}},
+			oadpContent:    []lcav1.ConfigMapRef{{Name: "cm1", Namespace: "ns1"}},
+			existingBC:     []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "namespace")},
+			expectedBackup: []string{`BackupContent "bc2"`, `ConfigMap "ns1/cm1"`},
+			expectedSecret: nil,
 		},
 		{
-			name:          "backupContent in wrong namespace treated as missing",
-			backupContent: []lcav1.BackupContentRef{{Name: "bc1"}},
-			existingBC:    []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "other-namespace")},
-			expected:      []string{`BackupContent "bc1"`},
+			name:           "backupContent in wrong namespace treated as missing",
+			backupContent:  []lcav1.BackupContentRef{{Name: "bc1"}},
+			existingBC:     []*ibguv1alpha1.BackupContent{hubBackupContent("bc1", "other-namespace")},
+			expectedBackup: []string{`BackupContent "bc1"`},
+			expectedSecret: nil,
+		},
+		{
+			name:           "pull secret present",
+			pullSecret:     "pull",
+			existingSecret: []*corev1.Secret{{ObjectMeta: v1.ObjectMeta{Name: "pull", Namespace: "namespace"}}},
+			expectedBackup: nil,
+			expectedSecret: nil,
+		},
+		{
+			name:           "only pull secret missing is reported separately",
+			pullSecret:     "pull-missing",
+			expectedBackup: nil,
+			expectedSecret: []string{`Secret "pull-missing"`},
+		},
+		{
+			name:           "backup reference and pull secret both missing are reported in separate slices",
+			backupContent:  []lcav1.BackupContentRef{{Name: "bc-missing"}},
+			pullSecret:     "pull-missing",
+			expectedBackup: []string{`BackupContent "bc-missing"`},
+			expectedSecret: []string{`Secret "pull-missing"`},
 		},
 	}
 	for _, test := range tests {
@@ -3016,6 +3046,9 @@ func TestResolvePrepReferences(t *testing.T) {
 			ibgu := newIBGUForResolution([]ibguv1alpha1.PlanItem{{Actions: []string{ibguv1alpha1.Prep}}})
 			ibgu.Spec.IBUSpec.BackupContent = test.backupContent
 			ibgu.Spec.IBUSpec.OADPContent = test.oadpContent
+			if test.pullSecret != "" {
+				ibgu.Spec.IBUSpec.SeedImageRef.PullSecretRef = &lcav1.PullSecretRef{Name: test.pullSecret}
+			}
 
 			fakeClient, err := getFakeClientFromObjects()
 			assert.NoError(t, err)
@@ -3025,11 +3058,15 @@ func TestResolvePrepReferences(t *testing.T) {
 			for _, cm := range test.existingCM {
 				assert.NoError(t, fakeClient.Create(context.TODO(), cm))
 			}
+			for _, secret := range test.existingSecret {
+				assert.NoError(t, fakeClient.Create(context.TODO(), secret))
+			}
 
 			reconciler := IBGUReconciler{Client: fakeClient, APIReader: fakeClient, Scheme: testscheme, Log: logr.Discard()}
-			missing, err := reconciler.resolvePrepReferences(context.TODO(), reconciler.preflightReader(), ibgu)
+			missingBackup, missingSecret, err := reconciler.resolvePrepReferences(context.TODO(), reconciler.preflightReader(), ibgu)
 			assert.NoError(t, err)
-			assert.Equal(t, test.expected, missing)
+			assert.Equal(t, test.expectedBackup, missingBackup)
+			assert.Equal(t, test.expectedSecret, missingSecret)
 		})
 	}
 }
@@ -3081,9 +3118,9 @@ func TestEnsureManifestsPrepReferenceGate(t *testing.T) {
 		succeeded := succeededCondition(ibgu)
 		assert.NotNil(t, succeeded)
 		assert.Equal(t, metav1.ConditionFalse, succeeded.Status)
-		assert.Equal(t, string(utils.ConditionReasons.UnresolvableDenpendency), succeeded.Reason)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), succeeded.Reason)
 		assert.Contains(t, succeeded.Message, `BackupContent "bc-missing"`)
-		assert.Equal(t, string(utils.ConditionReasons.UnresolvableDenpendency), progressingCondition(ibgu).Reason)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), progressingCondition(ibgu).Reason)
 
 		// No CGU was created.
 		cgu := &v1alpha1.ClusterGroupUpgrade{}
@@ -3113,7 +3150,7 @@ func TestEnsureManifestsPrepReferenceGate(t *testing.T) {
 
 		cond := progressingCondition(ibgu)
 		assert.NotNil(t, cond)
-		assert.NotEqual(t, string(utils.ConditionReasons.UnresolvableDenpendency), cond.Reason)
+		assert.NotEqual(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), cond.Reason)
 
 		cgu := &v1alpha1.ClusterGroupUpgrade{}
 		err = reconciler.Get(context.TODO(),
@@ -3137,9 +3174,9 @@ func TestEnsureManifestsPrepReferenceGate(t *testing.T) {
 
 		succeeded := succeededCondition(ibgu)
 		assert.NotNil(t, succeeded)
-		assert.Equal(t, string(utils.ConditionReasons.UnresolvableDenpendency), succeeded.Reason)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), succeeded.Reason)
 		assert.Contains(t, succeeded.Message, `ConfigMap "ns1/cm-missing"`)
-		assert.Equal(t, string(utils.ConditionReasons.UnresolvableDenpendency), progressingCondition(ibgu).Reason)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), progressingCondition(ibgu).Reason)
 
 		cgu := &v1alpha1.ClusterGroupUpgrade{}
 		err = reconciler.Get(context.TODO(),
@@ -3170,12 +3207,44 @@ func TestEnsureManifestsPrepReferenceGate(t *testing.T) {
 
 		cond := progressingCondition(ibgu)
 		assert.NotNil(t, cond)
-		assert.NotEqual(t, string(utils.ConditionReasons.UnresolvableDenpendency), cond.Reason)
+		assert.NotEqual(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), cond.Reason)
 
 		cgu := &v1alpha1.ClusterGroupUpgrade{}
 		err = reconciler.Get(context.TODO(),
 			types.NamespacedName{Name: "name-upgrade-0", Namespace: "namespace"}, cgu)
 		assert.NoError(t, err)
+	})
+
+	t.Run("prep plan with a missing backup reference and pull secret blocks with the backup reason naming both", func(t *testing.T) {
+		// Both a backupContent and the pullSecretRef secret are missing. One block carries
+		// one reason: the backup reference wins (BackupReferenceUnresolvable), and the
+		// message still names every missing object, the secret included.
+		ibgu := newIBGUForResolution([]ibguv1alpha1.PlanItem{{Actions: []string{ibguv1alpha1.Prep}}})
+		ibgu.Spec.IBUSpec.BackupContent = []lcav1.BackupContentRef{{Name: "bc-missing"}}
+		ibgu.Spec.IBUSpec.SeedImageRef.PullSecretRef = &lcav1.PullSecretRef{Name: "pull-missing"}
+
+		fakeClient, err := getFakeClientFromObjects()
+		assert.NoError(t, err)
+		assert.NoError(t, fakeClient.Create(context.TODO(),
+			managedClusterWithLabels("cluster1", map[string]string{"common": "true"})))
+
+		reconciler := IBGUReconciler{Client: fakeClient, APIReader: fakeClient, Scheme: testscheme, Log: logr.Discard(),
+			Recorder: record.NewFakeRecorder(10)}
+		err = ensureManifestsForTest(t, &reconciler, ibgu)
+		assert.NoError(t, err)
+
+		succeeded := succeededCondition(ibgu)
+		assert.NotNil(t, succeeded)
+		assert.Equal(t, metav1.ConditionFalse, succeeded.Status)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), succeeded.Reason)
+		assert.Contains(t, succeeded.Message, `BackupContent "bc-missing"`)
+		assert.Contains(t, succeeded.Message, `Secret "pull-missing"`)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), progressingCondition(ibgu).Reason)
+
+		cgu := &v1alpha1.ClusterGroupUpgrade{}
+		err = reconciler.Get(context.TODO(),
+			types.NamespacedName{Name: "name-prep-0", Namespace: "namespace"}, cgu)
+		assert.True(t, apierrors.IsNotFound(err))
 	})
 
 	t.Run("in-progress IBGU with missing reference is not blocked", func(t *testing.T) {
@@ -3196,7 +3265,7 @@ func TestEnsureManifestsPrepReferenceGate(t *testing.T) {
 
 		cond := progressingCondition(ibgu)
 		assert.NotNil(t, cond)
-		assert.NotEqual(t, string(utils.ConditionReasons.UnresolvableDenpendency), cond.Reason)
+		assert.NotEqual(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), cond.Reason)
 	})
 
 	t.Run("prep plan with a pullSecretRef naming a missing secret is terminal and creates no CGU", func(t *testing.T) {
@@ -3223,8 +3292,9 @@ func TestEnsureManifestsPrepReferenceGate(t *testing.T) {
 		succeeded := succeededCondition(ibgu)
 		assert.NotNil(t, succeeded)
 		assert.Equal(t, metav1.ConditionFalse, succeeded.Status)
-		assert.Equal(t, string(utils.ConditionReasons.UnresolvableDenpendency), succeeded.Reason)
+		assert.Equal(t, string(utils.ConditionReasons.SeedPullSecretNotFound), succeeded.Reason)
 		assert.Contains(t, succeeded.Message, `Secret "pull-missing"`)
+		assert.Equal(t, string(utils.ConditionReasons.SeedPullSecretNotFound), progressingCondition(ibgu).Reason)
 
 		cgu := &v1alpha1.ClusterGroupUpgrade{}
 		err = reconciler.Get(context.TODO(),
@@ -3249,7 +3319,8 @@ func TestEnsureManifestsPrepReferenceGate(t *testing.T) {
 
 		cond := progressingCondition(ibgu)
 		assert.NotNil(t, cond)
-		assert.NotEqual(t, string(utils.ConditionReasons.UnresolvableDenpendency), cond.Reason)
+		assert.NotEqual(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), cond.Reason)
+		assert.NotEqual(t, string(utils.ConditionReasons.SeedPullSecretNotFound), cond.Reason)
 		cgu := &v1alpha1.ClusterGroupUpgrade{}
 		assert.NoError(t, reconciler.Get(context.TODO(),
 			types.NamespacedName{Name: "name-prep-0", Namespace: "namespace"}, cgu))
