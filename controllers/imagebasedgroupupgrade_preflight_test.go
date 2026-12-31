@@ -622,8 +622,8 @@ func TestEnsureManifestsSeedFormatGate(t *testing.T) {
 		succeeded := succeededCondition(ibgu)
 		assert.NotNil(t, succeeded)
 		assert.Equal(t, metav1.ConditionFalse, succeeded.Status)
-		assert.Equal(t, string(utils.ConditionReasons.UnresolvableDenpendency), succeeded.Reason)
-		assert.Equal(t, string(utils.ConditionReasons.UnresolvableDenpendency), progressingCondition(ibgu).Reason)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), succeeded.Reason)
+		assert.Equal(t, string(utils.ConditionReasons.BackupReferenceUnresolvable), progressingCondition(ibgu).Reason)
 	})
 
 	t.Run("compatible seed with an available matching spoke creates a CGU", func(t *testing.T) {
@@ -853,15 +853,17 @@ func TestBackupContentFoundViaUncachedReader(t *testing.T) {
 		reconciler := IBGUReconciler{
 			Client: uncachedReader, APIReader: uncachedReader, Scheme: testscheme, Log: logr.Discard(),
 		}
-		missing, err := reconciler.resolvePrepReferences(context.TODO(), reconciler.preflightReader(), ibgu)
+		missingBackup, missingSecret, err := reconciler.resolvePrepReferences(context.TODO(), reconciler.preflightReader(), ibgu)
 		assert.NoError(t, err)
-		assert.Empty(t, missing)
+		assert.Empty(t, missingBackup)
+		assert.Empty(t, missingSecret)
 
 		// Control: reading through the lagging reader (bc1 absent) reports it missing,
 		// confirming the uncached reader is what defeats the lag.
-		missingCached, err := reconciler.resolvePrepReferences(context.TODO(), laggingReader, ibgu)
+		missingBackupCached, missingSecretCached, err := reconciler.resolvePrepReferences(context.TODO(), laggingReader, ibgu)
 		assert.NoError(t, err)
-		assert.Equal(t, []string{`BackupContent "bc1"`}, missingCached)
+		assert.Equal(t, []string{`BackupContent "bc1"`}, missingBackupCached)
+		assert.Empty(t, missingSecretCached)
 	})
 
 	t.Run("empty-set gate finds a cache-lagged ManagedCluster", func(t *testing.T) {

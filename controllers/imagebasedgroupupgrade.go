@@ -626,16 +626,18 @@ func planHasPrep(ibgu *ibguv1alpha1.ImageBasedGroupUpgrade) bool {
 // the spoke: each ibuSpec.backupContent entry against a hub BackupContent in the
 // IBGU's namespace, each ibuSpec.oadpContent entry against a ConfigMap in the ref's
 // own namespace, and — when seedImageRef.pullSecretRef is set — the pull secret in
-// the IBGU's namespace. It returns the sorted, human-readable names of the references
-// that do not exist. A pullSecretRef that is set but names a missing secret is a
-// misconfiguration reported here (terminally) so it is caught for every Prep plan,
-// not only backupContent ones the seed gate happens to read; a plan with no
-// pullSecretRef copies no secret and is exempt. Any error other than NotFound is
-// returned so the reconcile requeues rather than wrongly reporting a reference as
-// missing. The reader is the uncached pre-flight reader so a reference applied
-// alongside the IBGU is not read as NotFound under informer-cache lag.
-func (r *IBGUReconciler) resolvePrepReferences(ctx context.Context, reader client.Reader, ibgu *ibguv1alpha1.ImageBasedGroupUpgrade) ([]string, error) {
-	var missing []string
+// the IBGU's namespace. It returns the missing backup references (backupContent and
+// oadpContent, sorted) and the missing pull secret (0 or 1 entry) separately so the
+// caller can apply its one-block-one-reason precedence: a missing backup reference is
+// BackupReferenceUnresolvable, a missing pull secret alone is SeedPullSecretNotFound.
+// A pullSecretRef that is set but names a missing secret is a misconfiguration
+// reported here (terminally) so it is caught for every Prep plan, not only
+// backupContent ones the seed gate happens to read; a plan with no pullSecretRef
+// copies no secret and is exempt. Any error other than NotFound is returned so the
+// reconcile requeues rather than wrongly reporting a reference as missing. The reader
+// is the uncached pre-flight reader so a reference applied alongside the IBGU is not
+// read as NotFound under informer-cache lag.
+func (r *IBGUReconciler) resolvePrepReferences(ctx context.Context, reader client.Reader, ibgu *ibguv1alpha1.ImageBasedGroupUpgrade) (missingBackup []string, missingSecret []string, err error) {
 	for _, bcRef := range ibgu.Spec.IBUSpec.BackupContent {
 		bc := &ibguv1alpha1.BackupContent{}
 		if err := reader.Get(ctx, types.NamespacedName{
@@ -643,10 +645,10 @@ func (r *IBGUReconciler) resolvePrepReferences(ctx context.Context, reader clien
 			Namespace: ibgu.GetNamespace(),
 		}, bc); err != nil {
 			if errors.IsNotFound(err) {
-				missing = append(missing, fmt.Sprintf("BackupContent %q", bcRef.Name))
+				missingBackup = append(missingBackup, fmt.Sprintf("BackupContent %q", bcRef.Name))
 				continue
 			}
-			return nil, fmt.Errorf("failed to get BackupContent %q: %w", bcRef.Name, err)
+			return nil, nil, fmt.Errorf("failed to get BackupContent %q: %w", bcRef.Name, err)
 		}
 	}
 	for _, cmRef := range ibgu.Spec.IBUSpec.OADPContent { //nolint:staticcheck // SA1019: OADPContent is honoured for backward compatibility.
@@ -656,10 +658,10 @@ func (r *IBGUReconciler) resolvePrepReferences(ctx context.Context, reader clien
 			Namespace: cmRef.Namespace,
 		}, cm); err != nil {
 			if errors.IsNotFound(err) {
-				missing = append(missing, fmt.Sprintf("ConfigMap %q", cmRef.Namespace+"/"+cmRef.Name))
+				missingBackup = append(missingBackup, fmt.Sprintf("ConfigMap %q", cmRef.Namespace+"/"+cmRef.Name))
 				continue
 			}
-			return nil, fmt.Errorf("failed to get ConfigMap %s/%s: %w", cmRef.Namespace, cmRef.Name, err)
+			return nil, nil, fmt.Errorf("failed to get ConfigMap %s/%s: %w", cmRef.Namespace, cmRef.Name, err)
 		}
 	}
 	if pullSecretRef := ibgu.Spec.IBUSpec.SeedImageRef.PullSecretRef; pullSecretRef != nil {
@@ -669,14 +671,14 @@ func (r *IBGUReconciler) resolvePrepReferences(ctx context.Context, reader clien
 			Namespace: ibgu.GetNamespace(),
 		}, secret); err != nil {
 			if errors.IsNotFound(err) {
-				missing = append(missing, fmt.Sprintf("Secret %q", pullSecretRef.Name))
+				missingSecret = append(missingSecret, fmt.Sprintf("Secret %q", pullSecretRef.Name))
 			} else {
-				return nil, fmt.Errorf("failed to get pull secret %q: %w", pullSecretRef.Name, err)
+				return nil, nil, fmt.Errorf("failed to get pull secret %q: %w", pullSecretRef.Name, err)
 			}
 		}
 	}
-	sort.Strings(missing)
-	return missing, nil
+	sort.Strings(missingBackup)
+	return missingBackup, missingSecret, nil
 }
 
 // ensureManifests reconciles the plan into CGUs. Every pre-flight failure is terminal
@@ -841,13 +843,21 @@ func (r *IBGUReconciler) runPreflightGates(ctx context.Context, ibgu *ibguv1alph
 	// under informer-cache lag. resolvePrepReferences stays pure (it only reports the
 	// missing names) so it can be unit-tested directly.
 	if planHasPrep(ibgu) {
-		missing, err := r.resolvePrepReferences(ctx, r.preflightReader(), ibgu)
+		missingBackup, missingSecret, err := r.resolvePrepReferences(ctx, r.preflightReader(), ibgu)
 		if err != nil {
 			return nil, nil, fmt.Errorf("error resolving Prep references: %w", err)
 		}
-		if len(missing) > 0 {
-			return nil, &preflightBlock{utils.ConditionReasons.UnresolvableDenpendency,
-				fmt.Sprintf("unresolvable backup references: %s", strings.Join(missing, ", "))}, nil
+		// One block carries one reason, in the gate's check order. A missing backup
+		// reference wins and blocks with BackupReferenceUnresolvable; the message still
+		// names every missing object, the pull secret included if it is also missing. A
+		// missing pull secret alone blocks with SeedPullSecretNotFound.
+		if len(missingBackup) > 0 {
+			return nil, &preflightBlock{utils.ConditionReasons.BackupReferenceUnresolvable,
+				fmt.Sprintf("unresolvable backup references: %s", strings.Join(append(missingBackup, missingSecret...), ", "))}, nil
+		}
+		if len(missingSecret) > 0 {
+			return nil, &preflightBlock{utils.ConditionReasons.SeedPullSecretNotFound,
+				fmt.Sprintf("seed pull secret not found: %s", strings.Join(missingSecret, ", "))}, nil
 		}
 	}
 
