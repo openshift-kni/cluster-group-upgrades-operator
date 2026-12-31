@@ -1,7 +1,21 @@
 # Use case examples
 ## Requirements
-Spoke cluster must have LCA and OADP operators installed.
-Platform backup configmap can be created on the hub cluster and IBGU will propagate it to spokes.
+The spoke cluster must have the LCA operator installed. With the recommended
+`backupContent` path, OADP is **not** required on the spoke: TALM copies the
+curated backup definition to the spoke as a `BackupContent` object (see the
+[BackupContent](#backupcontent) section) and LCA applies it at pre-pivot.
+
+`oadpContent` and `backupContent` are **mutually exclusive** on a single
+`ibuSpec`, enforced by a CEL validation on the IBGU CRD (message
+`oadpContent and backupContent are mutually exclusive`), not only by the CRD
+field descriptions: an IBGU that sets both is rejected at admission. See
+["Using backupContent"](#using-backupcontent) for a worked IBGU example.
+
+### Deprecated: oadpContent
+
+The `oadpContent` path is retained for backward compatibility and **requires the
+OADP operator on the spoke**. A platform backup configmap can be created on the
+hub cluster and IBGU will propagate it to spokes.
 ```
 $ cat oadp.yaml
 apiVersion: velero.io/v1
@@ -194,6 +208,37 @@ In case there are clusters that have failed `Prep`or `Upgrade`, user can create 
 
 Similarly to rollback successful upgrades or to abort successful prep, a separate IBGU can be created.
 
+## Using backupContent
+The recommended way to supply the platform backup is a hub `BackupContent` object referenced from `ibuSpec.backupContent`. During `Prep`, TALM resolves each reference to the `BackupContent` of that name in the IBGU's namespace and copies it into the Prep `ManifestWork` as a spoke `BackupContent` (see the [BackupContent](#backupcontent) section). No OADP operator or `oadp-cm` configmap is needed on the spoke for this path.
+```yaml
+apiVersion: lcm.openshift.io/v1alpha1
+kind: ImageBasedGroupUpgrade
+metadata:
+  name: upgrade-4.15.0
+  namespace: default
+spec:
+  clusterLabelSelectors:
+    - matchExpressions:
+        - key: name
+          operator: In
+          values:
+            - spoke1
+  ibuSpec:
+    seedImageRef:
+      image: quay.io/seed/image:4.15.0-rc.5
+      version: 4.15.0-rc.5
+    backupContent:
+      - name: ibu-platform-and-apps
+  plan:
+    - actions: ["Prep"]
+      rolloutStrategy:
+        maxConcurrency: 200
+        timeout: 15
+```
+Each entry in `backupContent` names a hub `BackupContent` object that must already exist in the IBGU's namespace (`ibu-platform-and-apps` matches the [sample](../../config/samples/lcm_v1alpha1_backupcontent.yaml)); a reference that does not resolve blocks the IBGU terminally with `BackupReferenceUnresolvable` (see ["Terminal pre-flight blocks"](#terminal-pre-flight-blocks-plan-completion-and-the-start-deadline)). `oadpContent` and `backupContent` are mutually exclusive (see ["Requirements"](#requirements)).
+
+A follow-up **Upgrade-only** IBGU (one whose plan has no `Prep` item) must carry the **same `backupContent` list** as the Prep IBGU. The Upgrade stage does not copy any `BackupContent` (only `Prep` does), but the list is still propagated into the spoke IBU, and LCA re-reads those spoke `BackupContent` objects — the ones the Prep IBGU copied — at pre-pivot. The reference pre-flight only validates `backupContent` for a plan that contains a `Prep` item, so a wrong or omitted list on an Upgrade-only IBGU is **not** caught on the hub and instead fails in LCA at pre-pivot. Keep the list identical to the Prep IBGU's.
+
 # Reconcile
 ## Ensuring manifests
 IBGU lists all cgus that have this ibgu as their owner via ibgu label.
@@ -242,7 +287,7 @@ Plan item 0's eligible cluster set is resolved **once** by the empty-set gate (t
 
 The gates run in order **empty cluster set → references → seed format**, so a hub-only, deterministic failure (a selector typo, a missing `BackupContent`) is reported with its own reason before any registry read.
 
-**The seed image registry must be trusted by the cluster.** The seed-format gate reads the image's format label from the registry inside the TALM manager, over HTTPS, so the registry's certificate must verify against the cluster's image-pull trust configuration, not just the CAs baked into the operator image. The gate therefore adds two bundles to the system pool it verifies with: the ConfigMap referenced by `image.config.openshift.io/cluster.spec.additionalTrustedCA` (one key per registry; the usual disconnected setup), and `openshift-config-managed/trusted-ca-bundle` (the merged system plus `proxy.config.openshift.io/cluster.spec.trustedCA` bundle). Supply the CA through one of those two fields — not through a `MachineConfig` alone. A CA that exists only in the node trust store is visible to CRI-O on the nodes but not to the IBGU pre-flight: the gate fails with `SeedImageUnreadable` and an `x509: certificate signed by unknown authority` message, and the IBGU is blocked terminally. The opt-out annotation skips the check for lab use.
+**The seed image registry must be trusted by the cluster.** The seed-format gate reads the image's format label from the registry inside the TALM manager, over HTTPS, so the registry's certificate must verify against the cluster's image-pull trust configuration, not just the CAs baked into the operator image. The gate therefore adds two bundles to the system pool it verifies with: the ConfigMap referenced by `image.config.openshift.io/cluster.spec.additionalTrustedCA` (one key per registry; the usual disconnected setup), and `openshift-config-managed/trusted-ca-bundle` (the merged system plus `proxy.config.openshift.io/cluster.spec.trustedCA` bundle). Supply the CA through one of those two fields — not through a `MachineConfig` alone. A CA that exists only in the node trust store is visible to CRI-O on the nodes but not to the IBGU pre-flight: the gate fails with `SeedImageUnreadable` and an `x509: certificate signed by unknown authority` message, and the IBGU is blocked terminally. The opt-out annotation `lcm.openshift.io/ibgu-skip-seed-compatibility-check` (set to any value, e.g. `""`) skips the check; it is for **lab use only** and should not be set on production IBGUs.
 
 **Start deadline.** Even when every gate passes, the first cgu must be created within a fixed **5-minute start deadline** measured from the IBGU's `metadata.creationTimestamp` — the moment the operator acted. If TALM was down past that deadline and recovered, a now-passing pre-flight is blocked terminally (`PreflightWindowExpired`) rather than starting a rollout outside the chosen maintenance window. The deadline is a fixed constant with no annotation override, and it applies only before the first cgu — appended items (cgus already exist) are never gated on it.
 

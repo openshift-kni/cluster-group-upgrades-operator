@@ -1,0 +1,25 @@
+# The IBGU ends in a terminal pre-flight block: Succeeded=False and Progressing=False,
+# both with reason SeedImageUnreadable, and no owned CGU is ever created. The timeout is
+# generous to allow for the registry read (and its own transport timeout) before the
+# block is recorded.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 240
+commands:
+  - script: |
+      set -eu
+      test -z "$(oc get clustergroupupgrades.ran.openshift.io -n default -l "ibgu=bc-unreadable-seed" -o name)"
+---
+apiVersion: lcm.openshift.io/v1alpha1
+kind: ImageBasedGroupUpgrade
+metadata:
+  name: bc-unreadable-seed
+  namespace: default
+status:
+  conditions:
+    - type: Succeeded
+      status: "False"
+      reason: SeedImageUnreadable
+    - type: Progressing
+      status: "False"
+      reason: SeedImageUnreadable

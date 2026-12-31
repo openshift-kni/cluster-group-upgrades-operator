@@ -1,0 +1,34 @@
+# After the Prep CGU completes, the IBGU creates the Upgrade plan item's CGU and its
+# Upgrade ManifestWork for spoke1. That ManifestWork carries only the ibu-role
+# ClusterRole and the IBU (stage Upgrade): the completion index (manifestIndex: 1)
+# puts the IBU at position 1, so no BackupContent precedes it — only Prep copies the
+# curated backup definitions, even though the IBGU still references backupContent.
+# Mirrors prep-backupcontent/01-assert.yaml. A generous timeout covers the reconcile
+# chain after the Prep CGU patch: sync status -> label spoke1 ibgu-prep-completed ->
+# create the Upgrade CGU -> generate its ManifestWork.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 120
+---
+apiVersion: work.open-cluster-management.io/v1
+kind: ManifestWork
+metadata:
+  annotations:
+    openshift-cluster-group-upgrades/expectedValues: '[{"manifestIndex":1,"name":"isUpgradeCompleted","value":"True"}]'
+  name: default.bc-prep-upgrade-upgrade-kuttl
+  namespace: spoke1
+spec:
+  deleteOption:
+    propagationPolicy: Orphan
+  workload:
+    manifests:
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: open-cluster-management:klusterlet-work:ibu-role
+    - apiVersion: lca.openshift.io/v1
+      kind: ImageBasedUpgrade
+      metadata:
+        name: upgrade
+      spec:
+        stage: Upgrade

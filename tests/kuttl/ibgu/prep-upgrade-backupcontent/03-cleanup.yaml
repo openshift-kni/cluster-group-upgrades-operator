@@ -1,0 +1,19 @@
+apiVersion: kuttl.dev/v1beta1
+kind: TestStep
+
+commands:
+  - command: oc delete ibgu bc-prep-upgrade -n default --ignore-not-found
+    namespaced: true
+  - command: oc delete backupcontents.lcm.openshift.io ibu-prep-upgrade -n default --ignore-not-found
+    namespaced: true
+  # Drop the completed-Prep label added to spoke1 so later tests start from a clean
+  # slate (the setup re-apply below does not remove extra labels). `oc label` has no
+  # --ignore-not-found flag; ignoreFailure tolerates an already missing label.
+  - command: oc label managedcluster spoke1 lcm.openshift.io/ibgu-prep-completed-
+    ignoreFailure: true
+  # Restore the managed clusters/annotations the IBGU mutated, mirroring the sibling
+  # ibgu suites so later tests start from a clean slate.
+  - command: oc delete -f ../../../../deploy/acm/managed-clusters/setup-managed-spoke-clusters.yaml --ignore-not-found
+    namespaced: true
+  - command: oc apply -f ../../../../deploy/acm/managed-clusters/setup-managed-spoke-clusters.yaml
+    namespaced: true

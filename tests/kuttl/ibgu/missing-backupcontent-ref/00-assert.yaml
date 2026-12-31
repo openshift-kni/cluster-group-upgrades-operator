@@ -1,0 +1,23 @@
+# The IBGU ends in a terminal pre-flight block: Succeeded=False and Progressing=False,
+# both with reason BackupReferenceUnresolvable, and no owned CGU is ever created.
+apiVersion: kuttl.dev/v1beta1
+kind: TestAssert
+timeout: 120
+commands:
+  - script: |
+      set -eu
+      test -z "$(oc get clustergroupupgrades.ran.openshift.io -n default -l "ibgu=bc-missing-ref" -o name)"
+---
+apiVersion: lcm.openshift.io/v1alpha1
+kind: ImageBasedGroupUpgrade
+metadata:
+  name: bc-missing-ref
+  namespace: default
+status:
+  conditions:
+    - type: Succeeded
+      status: "False"
+      reason: BackupReferenceUnresolvable
+    - type: Progressing
+      status: "False"
+      reason: BackupReferenceUnresolvable
