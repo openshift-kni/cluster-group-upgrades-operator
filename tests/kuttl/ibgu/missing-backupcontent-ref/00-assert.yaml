@@ -6,7 +6,8 @@ timeout: 120
 commands:
   - script: |
       set -eu
-      test -z "$(oc get clustergroupupgrades.ran.openshift.io -n default -l "ibgu=bc-missing-ref" -o name)"
+      cgus="$(oc get clustergroupupgrades.ran.openshift.io -n default -l "ibgu=bc-missing-ref" -o name)"
+      test -z "$cgus"
 ---
 apiVersion: lcm.openshift.io/v1alpha1
 kind: ImageBasedGroupUpgrade
