@@ -1,12 +1,8 @@
 apiVersion: lcm.openshift.io/v1alpha1
 kind: ImageBasedGroupUpgrade
 metadata:
-  name: upgrade-4.15.0
+  name: upgrade-example
   namespace: default
-  annotations:
-    auto-rollback-on-failure.lca.openshift.io/post-reboot-config: Disabled
-    auto-rollback-on-failure.lca.openshift.io/upgrade-completion: Disabled
-    auto-rollback-on-failure.lca.openshift.io/init-monitor: Disabled
 spec:
   clusterLabelSelectors:
     - matchExpressions:
@@ -16,8 +12,10 @@ spec:
             - spoke1
   ibuSpec:
     seedImageRef:
-      image: quay.io/seed/image:4.15.0-rc.5
-      version: 4.15.0-rc.5
+      # Use a seed whose format supports backupContent (LCA seed format >= 5);
+      # an older seed is blocked with BackupContentUnsupportedSeed.
+      image: quay.io/example/seed-image:<seed-version>
+      version: "<seed-version>"
     # References the BackupContent object shipped in
     # lcm_v1alpha1_backupcontent.yaml; it must exist in this namespace before the
     # IBGU is reconciled. backupContent and oadpContent are mutually exclusive.

@@ -214,7 +214,7 @@ The recommended way to supply the platform backup is a hub `BackupContent` objec
 apiVersion: lcm.openshift.io/v1alpha1
 kind: ImageBasedGroupUpgrade
 metadata:
-  name: upgrade-4.15.0
+  name: upgrade-example
   namespace: default
 spec:
   clusterLabelSelectors:
@@ -225,8 +225,10 @@ spec:
             - spoke1
   ibuSpec:
     seedImageRef:
-      image: quay.io/seed/image:4.15.0-rc.5
-      version: 4.15.0-rc.5
+      # Use a seed whose format supports backupContent (LCA seed format >= 5);
+      # an older seed is blocked with BackupContentUnsupportedSeed.
+      image: quay.io/example/seed-image:<seed-version>
+      version: "<seed-version>"
     backupContent:
       - name: ibu-platform-and-apps
   plan:
