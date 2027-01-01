@@ -42,6 +42,51 @@ metadata:
           }
         },
         {
+          "apiVersion": "lcm.openshift.io/v1alpha1",
+          "kind": "ImageBasedGroupUpgrade",
+          "metadata": {
+            "name": "upgrade-example",
+            "namespace": "default"
+          },
+          "spec": {
+            "clusterLabelSelectors": [
+              {
+                "matchExpressions": [
+                  {
+                    "key": "name",
+                    "operator": "In",
+                    "values": [
+                      "spoke1"
+                    ]
+                  }
+                ]
+              }
+            ],
+            "ibuSpec": {
+              "backupContent": [
+                {
+                  "name": "ibu-platform-and-apps"
+                }
+              ],
+              "seedImageRef": {
+                "image": "quay.io/example/seed-image:\u003cseed-version\u003e",
+                "version": "\u003cseed-version\u003e"
+              }
+            },
+            "plan": [
+              {
+                "actions": [
+                  "Prep"
+                ],
+                "rolloutStrategy": {
+                  "maxConcurrency": 200,
+                  "timeout": 15
+                }
+              }
+            ]
+          }
+        },
+        {
           "apiVersion": "ran.openshift.io/v1alpha1",
           "kind": "ClusterGroupUpgrade",
           "metadata": {

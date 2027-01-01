@@ -1,0 +1,55 @@
+# A hub BackupContent plus a Prep IBGU that references it, with the seed-format
+# compatibility check left ON (no lcm.openshift.io/ibgu-skip-seed-compatibility-check
+# annotation). The empty-set and reference-resolution gates pass (spoke1 is eligible
+# and the BackupContent resolves), so the seed-format gate runs and reads the seed
+# image from the registry. kuttl has no real registry and the image reference is a
+# placeholder, so the read fails-closed and the IBGU is blocked terminally with
+# SeedImageUnreadable and no CGU is created.
+#
+# A real seed-format incompatibility block (BackupContentUnsupportedSeed) cannot be
+# reproduced in kuttl because it requires a reachable registry serving a format
+# label; SeedImageUnreadable is the realistic terminal-block scenario here and is
+# covered by unit tests in controllers/imagebasedgroupupgrade_preflight_test.go.
+apiVersion: lcm.openshift.io/v1alpha1
+kind: BackupContent
+metadata:
+  name: ibu-unreadable-seed
+  namespace: default
+spec:
+  backupWave: 2
+  restoreWave: 2
+  namespaces:
+    - open-cluster-management-agent
+  namespacedResources:
+    - kind: deployments.apps
+      names:
+        - klusterlet
+---
+apiVersion: lcm.openshift.io/v1alpha1
+kind: ImageBasedGroupUpgrade
+metadata:
+  name: bc-unreadable-seed
+  namespace: default
+  annotations:
+    cluster-group-upgrades-operator/name-suffix: kuttl
+    auto-rollback-on-failure.lca.openshift.io/post-reboot-config: Disabled
+    auto-rollback-on-failure.lca.openshift.io/upgrade-completion: Disabled
+    auto-rollback-on-failure.lca.openshift.io/init-monitor: Disabled
+spec:
+  clusterLabelSelectors:
+    - matchExpressions:
+        - key: "name"
+          operator: In
+          values:
+            - "spoke1"
+  ibuSpec:
+    seedImageRef:
+      image: quay.io/seed/image:4.15.0-rc.5
+      version: 4.15.0-rc.5
+    backupContent:
+      - name: ibu-unreadable-seed
+  plan:
+    - actions: ["Prep"]
+      rolloutStrategy:
+        maxConcurrency: 1
+        timeout: 2400

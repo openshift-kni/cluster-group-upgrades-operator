@@ -2,4 +2,5 @@
 resources:
 - ran_v1alpha1_clustergroupupgrade.yaml
 - lcm_v1alpha1_backupcontent.yaml
+- lcm_v1alpha1_imagebasedgroupupgrade.yaml
 #+kubebuilder:scaffold:manifestskustomizesamples

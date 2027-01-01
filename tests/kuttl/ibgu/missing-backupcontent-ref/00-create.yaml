@@ -1,0 +1,35 @@
+# An IBGU whose backupContent names a hub BackupContent that does not exist. The
+# empty-set gate passes (spoke1 matches the selector and is eligible for Prep), then
+# the reference-resolution gate fails because no BackupContent of that name exists in
+# the IBGU's namespace, so the IBGU is blocked terminally with
+# BackupReferenceUnresolvable and no CGU is created. No BackupContent is applied here
+# on purpose. The seed-skip annotation is not needed: the references gate runs before
+# the seed-format gate, so the block fires before any registry read.
+apiVersion: lcm.openshift.io/v1alpha1
+kind: ImageBasedGroupUpgrade
+metadata:
+  name: bc-missing-ref
+  namespace: default
+  annotations:
+    cluster-group-upgrades-operator/name-suffix: kuttl
+    auto-rollback-on-failure.lca.openshift.io/post-reboot-config: Disabled
+    auto-rollback-on-failure.lca.openshift.io/upgrade-completion: Disabled
+    auto-rollback-on-failure.lca.openshift.io/init-monitor: Disabled
+spec:
+  clusterLabelSelectors:
+    - matchExpressions:
+        - key: "name"
+          operator: In
+          values:
+            - "spoke1"
+  ibuSpec:
+    seedImageRef:
+      image: quay.io/seed/image:4.15.0-rc.5
+      version: 4.15.0-rc.5
+    backupContent:
+      - name: does-not-exist
+  plan:
+    - actions: ["Prep"]
+      rolloutStrategy:
+        maxConcurrency: 1
+        timeout: 2400

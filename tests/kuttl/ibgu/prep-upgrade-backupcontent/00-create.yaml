@@ -1,0 +1,60 @@
+# A single IBGU on spoke1 with a two-item plan ([Prep] then [Upgrade]) and a
+# backupContent reference. The Prep item resolves the reference and copies the spec
+# into the generated Prep ManifestWork as a spoke BackupContent (asserted in
+# 00-assert.yaml). After the Prep CGU is driven to completion (01-complete-prep-cgu.yaml),
+# the Upgrade item's ManifestWork copies nothing (02-assert.yaml): only Prep copies
+# the curated backup definitions.
+#
+# As in prep-backupcontent, there is no real spoke/LCA in kuttl, so the assertions
+# inspect the generated ManifestWork CRs only, not any live spoke-side effect, and the
+# seed-format pre-flight is opted out (placeholder seed, no real registry).
+apiVersion: lcm.openshift.io/v1alpha1
+kind: BackupContent
+metadata:
+  name: ibu-prep-upgrade
+  namespace: default
+spec:
+  backupWave: 2
+  restoreWave: 2
+  namespaces:
+    - open-cluster-management-agent
+  namespacedResources:
+    - kind: deployments.apps
+      names:
+        - klusterlet
+---
+apiVersion: lcm.openshift.io/v1alpha1
+kind: ImageBasedGroupUpgrade
+metadata:
+  name: bc-prep-upgrade
+  namespace: default
+  annotations:
+    cluster-group-upgrades-operator/name-suffix: kuttl
+    auto-rollback-on-failure.lca.openshift.io/post-reboot-config: Disabled
+    auto-rollback-on-failure.lca.openshift.io/upgrade-completion: Disabled
+    auto-rollback-on-failure.lca.openshift.io/init-monitor: Disabled
+    # See prep-backupcontent/00-create.yaml: opt out of the seed-format pre-flight
+    # because kuttl has no real registry for the placeholder seed.
+    lcm.openshift.io/ibgu-skip-seed-compatibility-check: ""
+spec:
+  clusterLabelSelectors:
+    - matchExpressions:
+        - key: "name"
+          operator: In
+          values:
+            - "spoke1"
+  ibuSpec:
+    seedImageRef:
+      image: quay.io/seed/image:4.15.0-rc.5
+      version: 4.15.0-rc.5
+    backupContent:
+      - name: ibu-prep-upgrade
+  plan:
+    - actions: ["Prep"]
+      rolloutStrategy:
+        maxConcurrency: 1
+        timeout: 2400
+    - actions: ["Upgrade"]
+      rolloutStrategy:
+        maxConcurrency: 1
+        timeout: 2400

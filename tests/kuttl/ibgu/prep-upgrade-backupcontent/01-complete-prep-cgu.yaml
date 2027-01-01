@@ -1,0 +1,8 @@
+apiVersion: kuttl.dev/v1beta1
+kind: TestStep
+
+commands:
+  # Drive the Prep CGU (plan item 0) to a clean completion for spoke1, so the IBGU
+  # labels spoke1 ibgu-prep-completed and proceeds to the Upgrade plan item.
+  - command: ../../../../deploy/ibgu/patch-cgu-status.sh default bc-prep-upgrade-prep-0 prep-complete-spoke-1.json
+    ignoreFailure: false
