@@ -12,7 +12,7 @@
 # Precache
 - key: precache_img
   source: quay.io/openshift-kni/cluster-group-upgrades-operator-precache:5.0.0
-  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-precache-5-0@sha256:3107e5ba60d4d7f695078a6fe15f0b4fe70d031bf948df66956e19906f83281f
+  target: quay.io/redhat-user-workloads/telco-5g-tenant/topology-aware-lifecycle-manager-precache-5-0@sha256:1384bbcb4af7ee6e3a9f2f67092faa9090484dd29c56e776647bc57fb62c1a84
 #
 # Recovery
 - key: recovery_img
