@@ -5,7 +5,7 @@ go 1.26.7
 require (
 	github.com/go-bindata/go-bindata v3.1.2+incompatible
 	github.com/go-logr/logr v1.4.4
-	github.com/onsi/gomega v1.47.6
+	github.com/onsi/gomega v1.47.7
 	github.com/openshift/api v0.0.0-20261222181903-40a487067b99
 	github.com/openshift/build-machinery-go v0.0.0-20260902143904-520f675c892b
 	github.com/operator-framework/api v0.47.1
@@ -23,7 +23,7 @@ require (
 
 require (
 	github.com/docker/go-units v0.5.0
-	github.com/onsi/ginkgo/v2 v2.41.0
+	github.com/onsi/ginkgo/v2 v2.41.1
 	github.com/openshift-kni/lifecycle-agent v0.0.0-20250227204303-42df68297836
 	github.com/openshift/controller-runtime-common v0.0.0-20260813135806-e1187ec555fc
 	github.com/stolostron/cluster-lifecycle-api v0.0.0-20261208160927-c82878bdd132
